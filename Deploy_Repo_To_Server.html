@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
   <title>Deploy Repo To Server</title>
+  <script src="https://unpkg.com/corsfix"></script>
   <style>
     :root {
       color-scheme: dark;
@@ -240,7 +241,6 @@
       buddyRefresh: "workspace-trash.buddy.refresh",
       buddyClearCache: "workspace-trash.buddy.clearCache"
     };
-    const DEPLOYHQ_CORS_PROXY = "https://cors-anywhere.herokuapp.com/";
 
     const activityIcon = document.getElementById("activityIcon");
     const activityTitle = document.getElementById("activityTitle");
@@ -491,10 +491,9 @@
             return;
           }
           deployPayload = { payload: { new_ref: "latest", branch, clone_url: cloneUrl } };
-          requestUrl = DEPLOYHQ_CORS_PROXY + value;
+          requestUrl = value;
           requestOptions.headers = {
-            "Content-Type": "application/json",
-            "X-Requested-With": "XMLHttpRequest"
+            "Content-Type": "application/json"
           };
           requestOptions.body = JSON.stringify(deployPayload);
         }
@@ -507,7 +506,10 @@
         setActivity("", elements.name + " request in progress", "Sending a POST request to the configured webhook.", "Attempted · " + new Date().toLocaleString());
 
         try {
-          const response = await fetch(requestUrl, elements.provider === "deployhq" || elements.provider === "buddy" ? requestOptions : { method: "POST" });
+          const requestInit = elements.provider === "deployhq" || elements.provider === "buddy" ? requestOptions : { method: "POST" };
+          const response = elements.provider === "deployhq"
+            ? await corsfix.fetch(requestUrl, requestInit)
+            : await fetch(requestUrl, requestInit);
           if (response.ok) {
             setProviderStatus(elements.status, "success", "HTTP " + response.status + " · request accepted");
             setActivity("success", elements.name + " webhook responded", elements.provider === "deployhq"
