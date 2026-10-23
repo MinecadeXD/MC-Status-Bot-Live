@@ -60,6 +60,19 @@
     .provider-heading { min-width: 0; flex: 1; }
     .settings-panel { margin: -3px 0 15px; padding: 13px; border: 1px solid #ffffff14; border-radius: 13px; background: #05070c70; }
     .settings-panel[hidden] { display: none; }
+    .settings-panel:not([hidden]) {
+      position: fixed; z-index: 1000; top: 50%; left: 50%;
+      width: min(440px, calc(100vw - 28px)); max-height: min(86svh, 760px);
+      overflow-y: auto; margin: 0; padding: 20px;
+      transform: translate(-50%, -50%);
+      background: #10141e; border-color: #ffffff25;
+      box-shadow: 0 0 0 100vmax #000b, 0 24px 80px #000c;
+    }
+    .workspace:has(.settings-panel:not([hidden])) { animation: none; }
+    .settings-links { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
+    .settings-link { display: inline-flex; align-items: center; justify-content: center; min-height: 34px; padding: 0 11px; border: 1px solid #ffffff20; border-radius: 10px; background: #ffffff08; color: #dce2ed; font-size: 11px; text-decoration: none; }
+    .settings-link:hover { background: #ffffff12; border-color: var(--accent); }
+    body:has(.settings-panel:not([hidden])) { overflow: hidden; }
     .settings-title { margin: 0 0 12px; color: #e4e9f3; font-size: 12px; font-weight: 700; }
     .settings-field { margin-top: 11px; }
     .settings-actions { display: flex; justify-content: flex-end; gap: 7px; margin-top: 12px; }
@@ -141,6 +154,7 @@
         </div>
         <section class="settings-panel" id="buddySettings" hidden aria-label="Buddy Works settings">
           <p class="settings-title">Pipeline settings</p>
+          <div class="settings-links"><a class="settings-link" href="https://asia.buddy.works/minecade" target="_blank" rel="noopener noreferrer">Open Buddy Works ↗</a></div>
           <label class="field-label" for="buddyUrl">Webhook URL</label>
           <div class="url-field">
             <input class="url-input" id="buddyUrl" type="password" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://…">
@@ -175,6 +189,7 @@
         </div>
         <section class="settings-panel" id="deployhqSettings" hidden aria-label="DeployHQ deployment settings">
           <p class="settings-title">Deployment settings</p>
+          <div class="settings-links"><a class="settings-link" href="https://minecade.deployhq.com/projects" target="_blank" rel="noopener noreferrer">Open DeployHQ Projects ↗</a></div>
           <label class="field-label" for="deployhqUrl">Webhook URL</label>
           <div class="url-field">
             <input class="url-input" id="deployhqUrl" type="password" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://…">
@@ -328,7 +343,15 @@
         const opening = settingsPanel.hidden;
         settingsPanel.hidden = !opening;
         settingsButton.setAttribute("aria-expanded", String(opening));
-        if (opening) restoreSettingsFields();
+        if (opening) {
+          document.querySelectorAll(".settings-panel").forEach((panel) => {
+            if (panel !== settingsPanel) panel.hidden = true;
+          });
+          document.querySelectorAll('[data-action="settings"]').forEach((button) => {
+            if (button !== settingsButton) button.setAttribute("aria-expanded", "false");
+          });
+          restoreSettingsFields();
+        }
       });
       card.querySelector('[data-action="cancel-settings"]').addEventListener("click", () => {
         restoreSettingsFields();
