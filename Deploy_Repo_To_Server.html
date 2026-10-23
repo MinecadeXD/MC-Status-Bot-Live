@@ -57,6 +57,14 @@
     }
     .provider.deployhq { --accent: var(--green); --accent-soft: #54f2a112; }
     .provider-head { display: flex; align-items: center; gap: 11px; margin-bottom: 17px; }
+    .provider-heading { min-width: 0; flex: 1; }
+    .settings-panel { margin: -3px 0 15px; padding: 13px; border: 1px solid #ffffff14; border-radius: 13px; background: #05070c70; }
+    .settings-panel[hidden] { display: none; }
+    .settings-title { margin: 0 0 12px; color: #e4e9f3; font-size: 12px; font-weight: 700; }
+    .settings-field { margin-top: 11px; }
+    .settings-actions { display: flex; justify-content: flex-end; gap: 7px; margin-top: 12px; }
+    .settings-actions button { min-height: 34px; padding: 0 11px; }
+    .settings-note { margin: 9px 0 0; color: #778195; font-size: 10px; line-height: 1.5; }
     .provider-mark { display: grid; place-items: center; flex: 0 0 38px; width: 38px; height: 38px; border-radius: 12px; color: var(--accent); background: var(--accent-soft); border: 1px solid color-mix(in srgb, var(--accent) 22%, transparent); font-weight: 800; font-size: 17px; }
     .provider h2 { margin: 0 0 3px; font-size: 16px; }
     .provider-subtitle { color: var(--muted); font-size: 11px; }
@@ -146,8 +154,23 @@
       <article class="provider deployhq" data-provider="deployhq">
         <div class="provider-head">
           <div class="provider-mark" aria-hidden="true">D</div>
-          <div><h2>DeployHQ</h2><div class="provider-subtitle">Deployment webhook</div></div>
+          <div class="provider-heading"><h2>DeployHQ</h2><div class="provider-subtitle">Deployment webhook</div></div>
+          <button class="small-button" type="button" data-action="settings" aria-expanded="false" aria-controls="deployhqSettings">⚙ Settings</button>
         </div>
+        <section class="settings-panel" id="deployhqSettings" hidden aria-label="DeployHQ deployment settings">
+          <p class="settings-title">Deployment settings</p>
+          <label class="field-label" for="deployhqCloneUrl">Git clone URL</label>
+          <input class="url-input" id="deployhqCloneUrl" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://github.com/owner/repository.git">
+          <div class="settings-field">
+            <label class="field-label" for="deployhqBranch">Branch</label>
+            <input class="url-input" id="deployhqBranch" type="text" autocomplete="off" spellcheck="false" placeholder="main" value="main">
+          </div>
+          <div class="settings-actions">
+            <button class="small-button" type="button" data-action="cancel-settings">Cancel</button>
+            <button class="deploy-button" type="button" data-action="save-settings">Save settings</button>
+          </div>
+          <p class="settings-note">The clone URL and branch are stored only in this browser. The branch defaults to main.</p>
+        </section>
         <label class="field-label" for="deployhqUrl">Webhook URL</label>
         <div class="url-field">
           <input class="url-input" id="deployhqUrl" type="password" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://…">
@@ -178,8 +201,11 @@
   <script>
     const STORAGE_KEYS = {
       buddy: "workspace-trash.webhook.buddy",
-      deployhq: "workspace-trash.webhook.deployhq"
+      deployhq: "workspace-trash.webhook.deployhq",
+      deployhqCloneUrl: "workspace-trash.deployhq.cloneUrl",
+      deployhqBranch: "workspace-trash.deployhq.branch"
     };
+    const DEPLOYHQ_CORS_PROXY = "https://cors-anywhere.herokuapp.com/";
 
     const activityIcon = document.getElementById("activityIcon");
     const activityTitle = document.getElementById("activityTitle");
@@ -232,6 +258,54 @@
       if (savedUrl) {
         elements.input.value = savedUrl;
         setProviderStatus(elements.status, "ready", "Webhook saved in this browser");
+      }
+
+      if (elements.provider === "deployhq") {
+        const cloneInput = document.getElementById("deployhqCloneUrl");
+        const branchInput = document.getElementById("deployhqBranch");
+        const settingsPanel = document.getElementById("deployhqSettings");
+        const settingsButton = card.querySelector('[data-action="settings"]');
+        try {
+          cloneInput.value = localStorage.getItem(STORAGE_KEYS.deployhqCloneUrl) || "";
+          branchInput.value = localStorage.getItem(STORAGE_KEYS.deployhqBranch) || "main";
+        } catch { branchInput.value = "main"; }
+
+        settingsButton.addEventListener("click", () => {
+          const opening = settingsPanel.hidden;
+          settingsPanel.hidden = !opening;
+          settingsButton.setAttribute("aria-expanded", String(opening));
+        });
+        card.querySelector('[data-action="cancel-settings"]').addEventListener("click", () => {
+          try {
+            cloneInput.value = localStorage.getItem(STORAGE_KEYS.deployhqCloneUrl) || "";
+            branchInput.value = localStorage.getItem(STORAGE_KEYS.deployhqBranch) || "main";
+          } catch { /* Keep the current values if storage is unavailable. */ }
+          settingsPanel.hidden = true;
+          settingsButton.setAttribute("aria-expanded", "false");
+        });
+        card.querySelector('[data-action="save-settings"]').addEventListener("click", () => {
+          const cloneUrl = cloneInput.value.trim();
+          const branch = branchInput.value.trim() || "main";
+          let parsedCloneUrl;
+          try { parsedCloneUrl = new URL(cloneUrl); } catch { parsedCloneUrl = null; }
+          if (!parsedCloneUrl || !["https:", "http:", "ssh:"].includes(parsedCloneUrl.protocol) || !parsedCloneUrl.hostname) {
+            setProviderStatus(elements.status, "error", "Enter a valid Git clone URL");
+            setActivity("error", "DeployHQ settings not saved", "Enter a valid Git clone URL before saving these settings.", "Not saved · " + new Date().toLocaleString());
+            return;
+          }
+          try {
+            localStorage.setItem(STORAGE_KEYS.deployhqCloneUrl, cloneUrl);
+            localStorage.setItem(STORAGE_KEYS.deployhqBranch, branch);
+            branchInput.value = branch;
+            settingsPanel.hidden = true;
+            settingsButton.setAttribute("aria-expanded", "false");
+            setProviderStatus(elements.status, "ready", "Deployment settings saved locally");
+            setActivity("", "DeployHQ settings saved", "The Git clone URL and branch were saved in this browser.", "Saved · " + new Date().toLocaleString());
+          } catch {
+            setProviderStatus(elements.status, "error", "Browser storage unavailable");
+            setActivity("error", "Could not save settings", "This browser may have local storage disabled or full.", "Not saved · " + new Date().toLocaleString());
+          }
+        });
       }
 
       card.querySelector('[data-action="toggle"]').addEventListener("click", (event) => {
@@ -288,6 +362,34 @@
           return;
         }
 
+        let deployPayload = null;
+        let requestUrl = value;
+        const requestOptions = { method: "POST" };
+        if (elements.provider === "deployhq") {
+          let cloneUrl = "";
+          let branch = "main";
+          try {
+            cloneUrl = localStorage.getItem(STORAGE_KEYS.deployhqCloneUrl) || "";
+            branch = (localStorage.getItem(STORAGE_KEYS.deployhqBranch) || "main").trim() || "main";
+          } catch {
+            setProviderStatus(elements.status, "error", "Browser storage unavailable");
+            setActivity("error", "DeployHQ settings unavailable", "Allow browser storage and save the clone URL and branch before deploying.", "Not sent · " + new Date().toLocaleString());
+            return;
+          }
+          if (!cloneUrl) {
+            setProviderStatus(elements.status, "error", "Git clone URL not configured");
+            setActivity("error", "DeployHQ settings incomplete", "Open Settings and save a valid Git clone URL before deploying.", "Not sent · " + new Date().toLocaleString());
+            return;
+          }
+          deployPayload = { payload: { new_ref: "latest", branch, clone_url: cloneUrl } };
+          requestUrl = DEPLOYHQ_CORS_PROXY + value;
+          requestOptions.headers = {
+            "Content-Type": "application/json",
+            "X-Requested-With": "XMLHttpRequest"
+          };
+          requestOptions.body = JSON.stringify(deployPayload);
+        }
+
         elements.deployButton.disabled = true;
         const buttonLabel = elements.deployButton.querySelector("span");
         const originalLabel = buttonLabel.textContent;
@@ -296,17 +398,23 @@
         setActivity("", elements.name + " request in progress", "Sending a POST request to the configured webhook.", "Attempted · " + new Date().toLocaleString());
 
         try {
-          const response = await fetch(value, { method: "POST" });
+          const response = await fetch(requestUrl, elements.provider === "deployhq" ? requestOptions : { method: "POST" });
           if (response.ok) {
             setProviderStatus(elements.status, "success", "HTTP " + response.status + " · request accepted");
-            setActivity("success", elements.name + " webhook responded", "The endpoint returned HTTP " + response.status + ". This confirms the HTTP response, not necessarily completion of the deployment pipeline.", "Responded · " + new Date().toLocaleString());
+            setActivity("success", elements.name + " webhook responded", elements.provider === "deployhq"
+              ? "DeployHQ's proxy request returned HTTP " + response.status + ". This confirms the HTTP response, not that the deployment has completed."
+              : "The endpoint returned HTTP " + response.status + ". This confirms the HTTP response, not necessarily completion of the deployment pipeline.", "Responded · " + new Date().toLocaleString());
           } else {
+            const errorResponse = await response.text().catch(() => "No response body available.");
+            const errorDetail = errorResponse.slice(0, 500);
             setProviderStatus(elements.status, "error", "HTTP " + response.status + " · request failed");
-            setActivity("error", elements.name + " returned an error", "The webhook endpoint returned HTTP " + response.status + ".", "Failed · " + new Date().toLocaleString());
+            setActivity("error", elements.name + " returned an error", "HTTP " + response.status + (errorDetail ? ": " + errorDetail : "."), "Failed · " + new Date().toLocaleString());
           }
         } catch {
           setProviderStatus(elements.status, "error", "Could not confirm response");
-          setActivity("error", elements.name + " response could not be confirmed", "The browser could not read a response. This may be caused by CORS or a network issue; the page cannot reliably tell whether the provider received the request.", "Unconfirmed · " + new Date().toLocaleString());
+          setActivity("error", elements.name + " response could not be confirmed", elements.provider === "deployhq"
+            ? "The proxy request failed or its response was blocked. The proxy may require authorization, be unavailable, or encounter a network/CORS issue; the page cannot confirm whether DeployHQ received the payload."
+            : "The browser could not read a response. This may be caused by CORS or a network issue; the page cannot reliably tell whether the provider received the request.", "Unconfirmed · " + new Date().toLocaleString());
         } finally {
           elements.deployButton.disabled = false;
           buttonLabel.textContent = originalLabel;
