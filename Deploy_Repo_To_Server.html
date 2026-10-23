@@ -144,7 +144,7 @@
       <div class="eyebrow">Deployment workspace</div>
     </div>
     <h1>Deploy your project</h1>
-    <p class="intro">Choose a provider to trigger its deployment. Configure each provider in Settings; your settings are saved only in this browser.</p>
+    <p class="intro">Choose a provider, configure it once, then deploy. Settings stay in this browser.</p>
 
     <section class="provider-grid" aria-label="Deployment providers">
       <article class="provider buddy" data-provider="buddy">
@@ -169,13 +169,13 @@
             <label class="field-label"><input id="buddyRefresh" type="checkbox" checked> Refresh</label>
             <label class="field-label"><input id="buddyClearCache" type="checkbox" checked> Clear cache</label>
           </div>
-          <p class="settings-note">Webhook URL, branch, refresh, and clear-cache preferences are stored only in this browser.</p>
+          <p class="settings-note">Settings are saved in this browser.</p>
           <div class="settings-actions">
             <button class="small-button" type="button" data-action="cancel-settings">Cancel</button>
             <button class="deploy-button" type="button" data-action="save-settings">Save settings</button>
           </div>
         </section>
-        <p class="helper">Configure your Buddy Works pipeline webhook in Settings, then trigger a deployment.</p>
+        <p class="helper">Add your webhook in Settings to get started.</p>
         <div class="actions">
           <button class="deploy-button" type="button" data-action="deploy"><span>Deploy with Buddy</span><span class="arrow" aria-hidden="true">↗</span></button>
         </div>
@@ -208,9 +208,9 @@
             <button class="small-button" type="button" data-action="cancel-settings">Cancel</button>
             <button class="deploy-button" type="button" data-action="save-settings">Save settings</button>
           </div>
-          <p class="settings-note">Webhook URL, clone URL, and branch are stored only in this browser. The branch defaults to main.</p>
+          <p class="settings-note">Settings stay in this browser. Default branch: main.</p>
         </section>
-        <p class="helper">Configure your webhook, repository, and branch in Settings, then trigger a deployment.</p>
+        <p class="helper">Add your webhook and repository in Settings.</p>
         <div class="actions">
           <button class="deploy-button" type="button" data-action="deploy"><span>Deploy with DeployHQ</span><span class="arrow" aria-hidden="true">↗</span></button>
         </div>
@@ -224,11 +224,11 @@
       </div>
       <div class="activity-copy">
         <p class="activity-title" id="activityTitle">Ready when you are</p>
-        <p class="activity-message" id="activityMessage">Configure a provider webhook, save it, then trigger that provider's deployment.</p>
+        <p class="activity-message" id="activityMessage">Save a webhook in Settings, then deploy.</p>
         <div class="time" id="attemptTime">No attempts yet</div>
       </div>
     </section>
-    <p class="privacy-note">Webhook URLs are stored in this browser's local storage, not in the website files. Avoid using this on a shared device. Browser storage is not an encrypted secret vault.</p>
+    <p class="privacy-note">Settings stay in this browser, not in the site files. Avoid shared devices—browser storage is not encrypted.</p>
   </main>
 
   <script>
@@ -362,7 +362,7 @@
         const webhookUrl = elements.input.value.trim();
         if (!webhookUrl || !validateWebhook(webhookUrl)) {
           setProviderStatus(elements.status, "error", "Enter a valid HTTPS webhook URL");
-          setActivity("error", elements.name + " settings not saved", "Enter a valid HTTPS webhook URL before saving settings.", "Not saved · " + new Date().toLocaleString());
+          setActivity("error", elements.name + " settings not saved", "Enter a valid HTTPS webhook URL.", "Not saved · " + new Date().toLocaleString());
           return;
         }
 
@@ -370,7 +370,7 @@
         let branch = branchInput.value.trim();
         if (!branch) {
           setProviderStatus(elements.status, "error", "Enter a branch name");
-          setActivity("error", elements.name + " settings not saved", "Enter a branch name before saving settings.", "Not saved · " + new Date().toLocaleString());
+          setActivity("error", elements.name + " settings not saved", "Enter a branch name.", "Not saved · " + new Date().toLocaleString());
           return;
         }
         if (elements.provider === "deployhq") {
@@ -382,7 +382,7 @@
           const isSupportedCloneUrl = isScpStyleSshUrl || Boolean(parsedCloneUrl && ["https:", "http:", "ssh:"].includes(parsedCloneUrl.protocol) && parsedCloneUrl.hostname);
           if (!isSupportedCloneUrl) {
             setProviderStatus(elements.status, "error", "Enter a valid Git clone URL");
-            setActivity("error", "DeployHQ settings not saved", "Enter a valid Git clone URL before saving these settings.", "Not saved · " + new Date().toLocaleString());
+            setActivity("error", "DeployHQ settings not saved", "Enter a valid Git clone URL.", "Not saved · " + new Date().toLocaleString());
             return;
           }
         }
@@ -403,8 +403,8 @@
           settingsButton.setAttribute("aria-expanded", "false");
           setProviderStatus(elements.status, "ready", "Settings saved in this browser");
           setActivity("", elements.name + " settings saved", elements.provider === "deployhq"
-            ? "Webhook URL, Git clone URL, and branch were saved locally in this browser."
-            : "The webhook URL and branch (" + branch + ") were saved locally in this browser.", "Saved · " + new Date().toLocaleString());
+            ? "Webhook, repository, and branch saved in this browser."
+            : "Webhook and branch (" + branch + ") saved in this browser.", "Saved · " + new Date().toLocaleString());
         } catch {
           setProviderStatus(elements.status, "error", "Browser storage unavailable");
           setActivity("error", "Could not save settings", "This browser may have local storage disabled or full.", "Not saved · " + new Date().toLocaleString());
@@ -453,7 +453,7 @@
           try { branch = (localStorage.getItem(STORAGE_KEYS.buddyBranch) || "main").trim() || "main"; }
           catch {
             setProviderStatus(elements.status, "error", "Browser storage unavailable");
-            setActivity("error", "Buddy Works settings unavailable", "Allow browser storage and save the branch before deploying.", "Not sent · " + new Date().toLocaleString());
+            setActivity("error", "Buddy Works settings unavailable", "Enable browser storage, then save your branch.", "Not sent · " + new Date().toLocaleString());
             return;
           }
           let refresh = true;
@@ -463,7 +463,7 @@
             clearCache = localStorage.getItem(STORAGE_KEYS.buddyClearCache) !== "false";
           } catch {
             setProviderStatus(elements.status, "error", "Browser storage unavailable");
-            setActivity("error", "Buddy Works settings unavailable", "Allow browser storage and save the deployment options before deploying.", "Not sent · " + new Date().toLocaleString());
+            setActivity("error", "Buddy Works settings unavailable", "Enable browser storage, then save your options.", "Not sent · " + new Date().toLocaleString());
             return;
           }
           deployPayload = {
@@ -482,12 +482,12 @@
             branch = (localStorage.getItem(STORAGE_KEYS.deployhqBranch) || "main").trim() || "main";
           } catch {
             setProviderStatus(elements.status, "error", "Browser storage unavailable");
-            setActivity("error", "DeployHQ settings unavailable", "Allow browser storage and save the clone URL and branch before deploying.", "Not sent · " + new Date().toLocaleString());
+            setActivity("error", "DeployHQ settings unavailable", "Enable browser storage, then save your repository settings.", "Not sent · " + new Date().toLocaleString());
             return;
           }
           if (!cloneUrl) {
             setProviderStatus(elements.status, "error", "Git clone URL not configured");
-            setActivity("error", "DeployHQ settings incomplete", "Open Settings and save a valid Git clone URL before deploying.", "Not sent · " + new Date().toLocaleString());
+            setActivity("error", "DeployHQ settings incomplete", "Add a Git clone URL in Settings first.", "Not sent · " + new Date().toLocaleString());
             return;
           }
           deployPayload = { payload: { new_ref: "latest", branch, clone_url: cloneUrl } };
@@ -503,7 +503,7 @@
         const originalLabel = buttonLabel.textContent;
         buttonLabel.textContent = "Sending…";
         setProviderStatus(elements.status, "busy", "Sending request…");
-        setActivity("", elements.name + " request in progress", "Sending a POST request to the configured webhook.", "Attempted · " + new Date().toLocaleString());
+        setActivity("", elements.name + " request in progress", "Sending deployment request…", "Attempted · " + new Date().toLocaleString());
 
         try {
           const requestInit = elements.provider === "deployhq" || elements.provider === "buddy" ? requestOptions : { method: "POST" };
@@ -513,8 +513,8 @@
           if (response.ok) {
             setProviderStatus(elements.status, "success", "HTTP " + response.status + " · request accepted");
             setActivity("success", elements.name + " webhook responded", elements.provider === "deployhq"
-              ? "DeployHQ's proxy request returned HTTP " + response.status + ". This confirms the HTTP response, not that the deployment has completed."
-              : "The endpoint returned HTTP " + response.status + ". This confirms the HTTP response, not necessarily completion of the deployment pipeline.", "Responded · " + new Date().toLocaleString());
+              ? "HTTP " + response.status + " received. Deployment may still be running."
+              : "HTTP " + response.status + " received. The pipeline may still be running.", "Responded · " + new Date().toLocaleString());
           } else {
             const errorResponse = await response.text().catch(() => "No response body available.");
             const errorDetail = errorResponse.slice(0, 500);
