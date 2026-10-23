@@ -288,7 +288,9 @@
           const branch = branchInput.value.trim() || "main";
           let parsedCloneUrl;
           try { parsedCloneUrl = new URL(cloneUrl); } catch { parsedCloneUrl = null; }
-          if (!parsedCloneUrl || !["https:", "http:", "ssh:"].includes(parsedCloneUrl.protocol) || !parsedCloneUrl.hostname) {
+          const isScpStyleSshUrl = /^[^\s@]+@[^\s:]+:.+$/.test(cloneUrl);
+          const isSupportedCloneUrl = isScpStyleSshUrl || Boolean(parsedCloneUrl && ["https:", "http:", "ssh:"].includes(parsedCloneUrl.protocol) && parsedCloneUrl.hostname);
+          if (!isSupportedCloneUrl) {
             setProviderStatus(elements.status, "error", "Enter a valid Git clone URL");
             setActivity("error", "DeployHQ settings not saved", "Enter a valid Git clone URL before saving these settings.", "Not saved · " + new Date().toLocaleString());
             return;
