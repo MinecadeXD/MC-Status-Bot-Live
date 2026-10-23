@@ -522,10 +522,13 @@
             setActivity("error", elements.name + " returned an error", "HTTP " + response.status + (errorDetail ? ": " + errorDetail : "."), "Failed · " + new Date().toLocaleString());
           }
         } catch {
-          setProviderStatus(elements.status, "error", "Could not confirm response");
-          setActivity("error", elements.name + " response could not be confirmed", elements.provider === "deployhq"
-            ? "The proxy request failed or its response was blocked. The proxy may require authorization, be unavailable, or encounter a network/CORS issue; the page cannot confirm whether DeployHQ received the payload."
-            : "The browser could not read a response. This may be caused by CORS or a network issue; the page cannot reliably tell whether the provider received the request.", "Unconfirmed · " + new Date().toLocaleString());
+          if (elements.provider === "buddy") {
+            setProviderStatus(elements.status, "ready", "Response unconfirmed · check pipeline");
+            setActivity("", "Buddy Works response unavailable", "The webhook may have triggered the pipeline, but the browser couldn't read its reply (often CORS). Check Buddy Works activity before retrying to avoid a duplicate deployment.", "Unconfirmed · " + new Date().toLocaleString());
+          } else {
+            setProviderStatus(elements.status, "error", "Could not confirm response");
+            setActivity("error", elements.name + " response could not be confirmed", "The proxy request failed or its response was blocked. The proxy may require authorization, be unavailable, or encounter a network/CORS issue; the page cannot confirm whether DeployHQ received the payload.", "Unconfirmed · " + new Date().toLocaleString());
+          }
         } finally {
           elements.deployButton.disabled = false;
           buttonLabel.textContent = originalLabel;
