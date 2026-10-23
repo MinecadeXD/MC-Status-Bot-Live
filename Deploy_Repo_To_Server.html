@@ -150,7 +150,11 @@
             <label class="field-label" for="buddyBranch">Branch</label>
             <input class="url-input" id="buddyBranch" type="text" autocomplete="off" spellcheck="false" placeholder="dev" value="dev">
           </div>
-          <p class="settings-note">The webhook URL and branch are stored only in this browser. Refresh and clear cache are enabled for every deployment.</p>
+          <div class="settings-field">
+            <label class="field-label"><input id="buddyRefresh" type="checkbox" checked> Refresh</label>
+            <label class="field-label"><input id="buddyClearCache" type="checkbox" checked> Clear cache</label>
+          </div>
+          <p class="settings-note">Webhook URL, branch, refresh, and clear-cache preferences are stored only in this browser.</p>
           <div class="settings-actions">
             <button class="small-button" type="button" data-action="cancel-settings">Cancel</button>
             <button class="deploy-button" type="button" data-action="save-settings">Save settings</button>
@@ -217,7 +221,9 @@
       deployhq: "workspace-trash.webhook.deployhq",
       deployhqCloneUrl: "workspace-trash.deployhq.cloneUrl",
       deployhqBranch: "workspace-trash.deployhq.branch",
-      buddyBranch: "workspace-trash.buddy.branch"
+      buddyBranch: "workspace-trash.buddy.branch",
+      buddyRefresh: "workspace-trash.buddy.refresh",
+      buddyClearCache: "workspace-trash.buddy.clearCache"
     };
     const DEPLOYHQ_CORS_PROXY = "https://cors-anywhere.herokuapp.com/";
 
@@ -278,6 +284,8 @@
       const settingsButton = card.querySelector('[data-action="settings"]');
       const cloneInput = elements.provider === "deployhq" ? document.getElementById("deployhqCloneUrl") : null;
       const branchInput = document.getElementById(elements.provider === "buddy" ? "buddyBranch" : "deployhqBranch");
+      const refreshInput = elements.provider === "buddy" ? document.getElementById("buddyRefresh") : null;
+      const clearCacheInput = elements.provider === "buddy" ? document.getElementById("buddyClearCache") : null;
 
       function restoreSettingsFields() {
         elements.input.value = readSavedWebhook(elements.provider);
@@ -287,8 +295,15 @@
             branchInput.value = localStorage.getItem(STORAGE_KEYS.deployhqBranch) || "main";
           } catch { branchInput.value = "main"; }
         } else {
-          try { branchInput.value = localStorage.getItem(STORAGE_KEYS.buddyBranch) || "dev"; }
-          catch { branchInput.value = "dev"; }
+          try {
+            branchInput.value = localStorage.getItem(STORAGE_KEYS.buddyBranch) || "dev";
+            refreshInput.checked = localStorage.getItem(STORAGE_KEYS.buddyRefresh) !== "false";
+            clearCacheInput.checked = localStorage.getItem(STORAGE_KEYS.buddyClearCache) !== "false";
+          } catch {
+            branchInput.value = "dev";
+            refreshInput.checked = true;
+            clearCacheInput.checked = true;
+          }
         }
       }
 
@@ -298,8 +313,15 @@
           branchInput.value = localStorage.getItem(STORAGE_KEYS.deployhqBranch) || "main";
         } catch { branchInput.value = "main"; }
       } else {
-        try { branchInput.value = localStorage.getItem(STORAGE_KEYS.buddyBranch) || "dev"; }
-        catch { branchInput.value = "dev"; }
+        try {
+          branchInput.value = localStorage.getItem(STORAGE_KEYS.buddyBranch) || "dev";
+          refreshInput.checked = localStorage.getItem(STORAGE_KEYS.buddyRefresh) !== "false";
+          clearCacheInput.checked = localStorage.getItem(STORAGE_KEYS.buddyClearCache) !== "false";
+        } catch {
+          branchInput.value = "dev";
+          refreshInput.checked = true;
+          clearCacheInput.checked = true;
+        }
       }
 
       settingsButton.addEventListener("click", () => {
@@ -350,6 +372,8 @@
             branchInput.value = branch;
           } else {
             localStorage.setItem(STORAGE_KEYS.buddyBranch, branch);
+            localStorage.setItem(STORAGE_KEYS.buddyRefresh, String(refreshInput.checked));
+            localStorage.setItem(STORAGE_KEYS.buddyClearCache, String(clearCacheInput.checked));
             branchInput.value = branch;
           }
           settingsPanel.hidden = true;
@@ -409,9 +433,19 @@
             setActivity("error", "Buddy Works settings unavailable", "Allow browser storage and save the branch before deploying.", "Not sent · " + new Date().toLocaleString());
             return;
           }
+          let refresh = true;
+          let clearCache = true;
+          try {
+            refresh = localStorage.getItem(STORAGE_KEYS.buddyRefresh) !== "false";
+            clearCache = localStorage.getItem(STORAGE_KEYS.buddyClearCache) !== "false";
+          } catch {
+            setProviderStatus(elements.status, "error", "Browser storage unavailable");
+            setActivity("error", "Buddy Works settings unavailable", "Allow browser storage and save the deployment options before deploying.", "Not sent · " + new Date().toLocaleString());
+            return;
+          }
           deployPayload = {
-            refresh: true,
-            clear_cache: true,
+            refresh,
+            clear_cache: clearCache,
             comment: "Triggered via custom static dashboard button",
             branch: { name: branch }
           };
