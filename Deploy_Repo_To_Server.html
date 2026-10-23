@@ -130,23 +130,31 @@
       <div class="eyebrow">Deployment workspace</div>
     </div>
     <h1>Deploy your project</h1>
-    <p class="intro">Choose a provider to trigger its deployment. Configure each webhook once; the URLs are saved only in this browser.</p>
+    <p class="intro">Choose a provider to trigger its deployment. Configure each provider in Settings; your settings are saved only in this browser.</p>
 
     <section class="provider-grid" aria-label="Deployment providers">
       <article class="provider buddy" data-provider="buddy">
         <div class="provider-head">
           <div class="provider-mark" aria-hidden="true">B</div>
-          <div><h2>Buddy Works</h2><div class="provider-subtitle">Pipeline webhook</div></div>
+          <div class="provider-heading"><h2>Buddy Works</h2><div class="provider-subtitle">Pipeline webhook</div></div>
+          <button class="small-button" type="button" data-action="settings" aria-expanded="false" aria-controls="buddySettings">⚙ Settings</button>
         </div>
-        <label class="field-label" for="buddyUrl">Webhook URL</label>
-        <div class="url-field">
-          <input class="url-input" id="buddyUrl" type="password" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://…">
-          <button class="small-button" type="button" data-action="toggle" aria-label="Show Buddy Works webhook">Show</button>
-        </div>
-        <p class="helper">Paste the trigger webhook URL from your Buddy Works pipeline.</p>
+        <section class="settings-panel" id="buddySettings" hidden aria-label="Buddy Works settings">
+          <p class="settings-title">Pipeline settings</p>
+          <label class="field-label" for="buddyUrl">Webhook URL</label>
+          <div class="url-field">
+            <input class="url-input" id="buddyUrl" type="password" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://…">
+            <button class="small-button" type="button" data-action="toggle" aria-label="Show Buddy Works webhook">Show</button>
+          </div>
+          <p class="settings-note">The webhook URL is stored only in this browser.</p>
+          <div class="settings-actions">
+            <button class="small-button" type="button" data-action="cancel-settings">Cancel</button>
+            <button class="deploy-button" type="button" data-action="save-settings">Save settings</button>
+          </div>
+        </section>
+        <p class="helper">Configure your Buddy Works pipeline webhook in Settings, then trigger a deployment.</p>
         <div class="actions">
           <button class="deploy-button" type="button" data-action="deploy"><span>Deploy with Buddy</span><span class="arrow" aria-hidden="true">↗</span></button>
-          <button class="small-button save-button" type="button" data-action="save">Save</button>
         </div>
         <div class="provider-status" id="buddyStatus" role="status" aria-live="polite"><span class="status-dot"></span><span>Webhook not configured</span></div>
       </article>
@@ -159,8 +167,15 @@
         </div>
         <section class="settings-panel" id="deployhqSettings" hidden aria-label="DeployHQ deployment settings">
           <p class="settings-title">Deployment settings</p>
-          <label class="field-label" for="deployhqCloneUrl">Git clone URL</label>
-          <input class="url-input" id="deployhqCloneUrl" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://github.com/owner/repository.git">
+          <label class="field-label" for="deployhqUrl">Webhook URL</label>
+          <div class="url-field">
+            <input class="url-input" id="deployhqUrl" type="password" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://…">
+            <button class="small-button" type="button" data-action="toggle" aria-label="Show DeployHQ webhook">Show</button>
+          </div>
+          <div class="settings-field">
+            <label class="field-label" for="deployhqCloneUrl">Git clone URL</label>
+            <input class="url-input" id="deployhqCloneUrl" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://github.com/owner/repository.git">
+          </div>
           <div class="settings-field">
             <label class="field-label" for="deployhqBranch">Branch</label>
             <input class="url-input" id="deployhqBranch" type="text" autocomplete="off" spellcheck="false" placeholder="main" value="main">
@@ -169,17 +184,11 @@
             <button class="small-button" type="button" data-action="cancel-settings">Cancel</button>
             <button class="deploy-button" type="button" data-action="save-settings">Save settings</button>
           </div>
-          <p class="settings-note">The clone URL and branch are stored only in this browser. The branch defaults to main.</p>
+          <p class="settings-note">Webhook URL, clone URL, and branch are stored only in this browser. The branch defaults to main.</p>
         </section>
-        <label class="field-label" for="deployhqUrl">Webhook URL</label>
-        <div class="url-field">
-          <input class="url-input" id="deployhqUrl" type="password" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://…">
-          <button class="small-button" type="button" data-action="toggle" aria-label="Show DeployHQ webhook">Show</button>
-        </div>
-        <p class="helper">Paste the webhook URL configured for your DeployHQ project.</p>
+        <p class="helper">Configure your webhook, repository, and branch in Settings, then trigger a deployment.</p>
         <div class="actions">
           <button class="deploy-button" type="button" data-action="deploy"><span>Deploy with DeployHQ</span><span class="arrow" aria-hidden="true">↗</span></button>
-          <button class="small-button save-button" type="button" data-action="save">Save</button>
         </div>
         <div class="provider-status" id="deployhqStatus" role="status" aria-live="polite"><span class="status-dot"></span><span>Webhook not configured</span></div>
       </article>
@@ -217,7 +226,7 @@
       return {
         provider,
         name: provider === "buddy" ? "Buddy Works" : "DeployHQ",
-        input: card.querySelector(".url-input"),
+        input: document.getElementById(provider === "buddy" ? "buddyUrl" : "deployhqUrl"),
         deployButton: card.querySelector('[data-action="deploy"]'),
         status: document.getElementById(provider + "Status")
       };
@@ -260,32 +269,52 @@
         setProviderStatus(elements.status, "ready", "Webhook saved in this browser");
       }
 
+      const settingsPanel = card.querySelector(".settings-panel");
+      const settingsButton = card.querySelector('[data-action="settings"]');
+      const cloneInput = elements.provider === "deployhq" ? document.getElementById("deployhqCloneUrl") : null;
+      const branchInput = elements.provider === "deployhq" ? document.getElementById("deployhqBranch") : null;
+
+      function restoreSettingsFields() {
+        elements.input.value = readSavedWebhook(elements.provider);
+        if (elements.provider === "deployhq") {
+          try {
+            cloneInput.value = localStorage.getItem(STORAGE_KEYS.deployhqCloneUrl) || "";
+            branchInput.value = localStorage.getItem(STORAGE_KEYS.deployhqBranch) || "main";
+          } catch { branchInput.value = "main"; }
+        }
+      }
+
       if (elements.provider === "deployhq") {
-        const cloneInput = document.getElementById("deployhqCloneUrl");
-        const branchInput = document.getElementById("deployhqBranch");
-        const settingsPanel = document.getElementById("deployhqSettings");
-        const settingsButton = card.querySelector('[data-action="settings"]');
         try {
           cloneInput.value = localStorage.getItem(STORAGE_KEYS.deployhqCloneUrl) || "";
           branchInput.value = localStorage.getItem(STORAGE_KEYS.deployhqBranch) || "main";
         } catch { branchInput.value = "main"; }
+      }
 
-        settingsButton.addEventListener("click", () => {
-          const opening = settingsPanel.hidden;
-          settingsPanel.hidden = !opening;
-          settingsButton.setAttribute("aria-expanded", String(opening));
-        });
-        card.querySelector('[data-action="cancel-settings"]').addEventListener("click", () => {
-          try {
-            cloneInput.value = localStorage.getItem(STORAGE_KEYS.deployhqCloneUrl) || "";
-            branchInput.value = localStorage.getItem(STORAGE_KEYS.deployhqBranch) || "main";
-          } catch { /* Keep the current values if storage is unavailable. */ }
-          settingsPanel.hidden = true;
-          settingsButton.setAttribute("aria-expanded", "false");
-        });
-        card.querySelector('[data-action="save-settings"]').addEventListener("click", () => {
-          const cloneUrl = cloneInput.value.trim();
-          const branch = branchInput.value.trim() || "main";
+      settingsButton.addEventListener("click", () => {
+        const opening = settingsPanel.hidden;
+        settingsPanel.hidden = !opening;
+        settingsButton.setAttribute("aria-expanded", String(opening));
+        if (opening) restoreSettingsFields();
+      });
+      card.querySelector('[data-action="cancel-settings"]').addEventListener("click", () => {
+        restoreSettingsFields();
+        settingsPanel.hidden = true;
+        settingsButton.setAttribute("aria-expanded", "false");
+      });
+      card.querySelector('[data-action="save-settings"]').addEventListener("click", () => {
+        const webhookUrl = elements.input.value.trim();
+        if (!webhookUrl || !validateWebhook(webhookUrl)) {
+          setProviderStatus(elements.status, "error", "Enter a valid HTTPS webhook URL");
+          setActivity("error", elements.name + " settings not saved", "Enter a valid HTTPS webhook URL before saving settings.", "Not saved · " + new Date().toLocaleString());
+          return;
+        }
+
+        let cloneUrl = "";
+        let branch = "main";
+        if (elements.provider === "deployhq") {
+          cloneUrl = cloneInput.value.trim();
+          branch = branchInput.value.trim() || "main";
           let parsedCloneUrl;
           try { parsedCloneUrl = new URL(cloneUrl); } catch { parsedCloneUrl = null; }
           const isScpStyleSshUrl = /^[^\s@]+@[^\s:]+:.+$/.test(cloneUrl);
@@ -295,20 +324,26 @@
             setActivity("error", "DeployHQ settings not saved", "Enter a valid Git clone URL before saving these settings.", "Not saved · " + new Date().toLocaleString());
             return;
           }
-          try {
+        }
+
+        try {
+          localStorage.setItem(STORAGE_KEYS[elements.provider], webhookUrl);
+          if (elements.provider === "deployhq") {
             localStorage.setItem(STORAGE_KEYS.deployhqCloneUrl, cloneUrl);
             localStorage.setItem(STORAGE_KEYS.deployhqBranch, branch);
             branchInput.value = branch;
-            settingsPanel.hidden = true;
-            settingsButton.setAttribute("aria-expanded", "false");
-            setProviderStatus(elements.status, "ready", "Deployment settings saved locally");
-            setActivity("", "DeployHQ settings saved", "The Git clone URL and branch were saved in this browser.", "Saved · " + new Date().toLocaleString());
-          } catch {
-            setProviderStatus(elements.status, "error", "Browser storage unavailable");
-            setActivity("error", "Could not save settings", "This browser may have local storage disabled or full.", "Not saved · " + new Date().toLocaleString());
           }
-        });
-      }
+          settingsPanel.hidden = true;
+          settingsButton.setAttribute("aria-expanded", "false");
+          setProviderStatus(elements.status, "ready", "Settings saved in this browser");
+          setActivity("", elements.name + " settings saved", elements.provider === "deployhq"
+            ? "Webhook URL, Git clone URL, and branch were saved locally in this browser."
+            : "The webhook URL was saved locally in this browser.", "Saved · " + new Date().toLocaleString());
+        } catch {
+          setProviderStatus(elements.status, "error", "Browser storage unavailable");
+          setActivity("error", "Could not save settings", "This browser may have local storage disabled or full.", "Not saved · " + new Date().toLocaleString());
+        }
+      });
 
       card.querySelector('[data-action="toggle"]').addEventListener("click", (event) => {
         const button = event.currentTarget;
@@ -316,26 +351,6 @@
         elements.input.type = showing ? "password" : "text";
         button.textContent = showing ? "Show" : "Hide";
         button.setAttribute("aria-label", (showing ? "Show " : "Hide ") + elements.name + " webhook");
-      });
-
-      card.querySelector('[data-action="save"]').addEventListener("click", () => {
-        const value = elements.input.value.trim();
-        if (!value) {
-          setProviderStatus(elements.status, "error", "Enter a webhook URL first");
-          return;
-        }
-        if (!validateWebhook(value)) {
-          setProviderStatus(elements.status, "error", "Enter a valid HTTPS URL");
-          return;
-        }
-        try {
-          localStorage.setItem(STORAGE_KEYS[elements.provider], value);
-          setProviderStatus(elements.status, "ready", "Webhook saved in this browser");
-          setActivity("", elements.name + " webhook saved", "The URL was saved locally in this browser. It was not sent to a server by the Save action.", "Saved · " + new Date().toLocaleString());
-        } catch {
-          setProviderStatus(elements.status, "error", "Browser storage unavailable");
-          setActivity("error", "Could not save webhook", "This browser may have local storage disabled or full.", "Not saved · " + new Date().toLocaleString());
-        }
       });
 
       elements.input.addEventListener("input", () => {
