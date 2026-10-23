@@ -13,171 +13,305 @@
       --blue: #5796ff;
       --text: #f4f6fb;
       --muted: #8f98aa;
+      --panel: #10141e;
     }
     * { box-sizing: border-box; }
     body {
-      margin: 0;
-      min-height: 100svh;
-      display: grid;
-      place-items: center;
-      overflow: hidden;
-      padding: 24px;
-      background: #080a10;
-      color: var(--text);
+      margin: 0; min-height: 100svh; padding: 28px 18px;
+      display: grid; place-items: center; overflow-x: hidden;
+      background: #080a10; color: var(--text);
       font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     }
+    button, input { font: inherit; }
+    button { -webkit-tap-highlight-color: transparent; }
     .ambient {
-      position: fixed;
-      inset: -20%;
-      pointer-events: none;
-      background:
-        radial-gradient(ellipse at 17% 32%, #ff31531f 0, transparent 35%),
+      position: fixed; inset: -20%; pointer-events: none;
+      background: radial-gradient(ellipse at 17% 32%, #ff31531f 0, transparent 35%),
         radial-gradient(ellipse at 82% 68%, #3dff9b1c 0, transparent 35%),
         radial-gradient(ellipse at 53% 9%, #4288ff25 0, transparent 38%);
-      filter: blur(28px);
-      animation: drift 14s ease-in-out infinite alternate;
+      filter: blur(28px); animation: drift 14s ease-in-out infinite alternate;
     }
-    .panel {
-      position: relative;
-      width: min(100%, 440px);
-      padding: 30px;
-      border: 1px solid #ffffff18;
-      border-radius: 28px;
+    .workspace {
+      position: relative; width: min(100%, 760px); padding: 28px;
+      border: 1px solid #ffffff18; border-radius: 28px;
       background: linear-gradient(145deg, #ffffff0d, #ffffff04 58%, #5796ff08);
       box-shadow: 0 28px 90px #0009, inset 0 1px #ffffff13;
-      backdrop-filter: blur(24px);
-      -webkit-backdrop-filter: blur(24px);
+      backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px);
       animation: appear .7s cubic-bezier(.2,.8,.2,1) both;
     }
-    .topline { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 28px; }
+    .topline { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 22px; }
     .lights { display: flex; gap: 7px; }
     .light { width: 8px; height: 8px; border-radius: 50%; box-shadow: 0 0 12px currentColor; }
     .light.red { color: var(--red); background: currentColor; }
     .light.green { color: var(--green); background: currentColor; }
     .light.blue { color: var(--blue); background: currentColor; }
-    .status {
-      display: inline-flex; align-items: center; gap: 8px;
-      color: #c5ccda; font-size: 11px; letter-spacing: .13em; text-transform: uppercase;
+    .eyebrow { margin: 0 0 7px; color: #aab4c7; font-size: 11px; letter-spacing: .15em; text-transform: uppercase; }
+    h1 { margin: 0; font-size: clamp(25px, 5vw, 32px); letter-spacing: -.04em; }
+    .intro { margin: 9px 0 24px; color: var(--muted); font-size: 13px; line-height: 1.6; }
+    .provider-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+    .provider {
+      --accent: var(--blue); --accent-soft: #5796ff18;
+      min-width: 0; padding: 18px; border: 1px solid #ffffff17; border-radius: 20px;
+      background: linear-gradient(145deg, var(--accent-soft), #00000013 65%), #0d111a;
+      box-shadow: inset 0 1px #ffffff08;
     }
-    .status-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--green); box-shadow: 0 0 10px #54f2a1aa; }
-    .status.busy .status-dot { background: var(--blue); box-shadow: 0 0 10px #5796ffaa; animation: pulse 1s infinite; }
-    .status.error .status-dot { background: var(--red); box-shadow: 0 0 10px #ff4d68aa; }
-    .deploy-wrap { position: relative; margin: 12px 0 25px; }
-    .deploy-wrap::before {
-      content: ""; position: absolute; inset: -2px; border-radius: 20px;
-      background: linear-gradient(105deg, var(--red), var(--blue) 48%, var(--green));
-      opacity: .75; filter: blur(15px); transition: opacity .25s, filter .25s;
+    .provider.deployhq { --accent: var(--green); --accent-soft: #54f2a112; }
+    .provider-head { display: flex; align-items: center; gap: 11px; margin-bottom: 17px; }
+    .provider-mark { display: grid; place-items: center; flex: 0 0 38px; width: 38px; height: 38px; border-radius: 12px; color: var(--accent); background: var(--accent-soft); border: 1px solid color-mix(in srgb, var(--accent) 22%, transparent); font-weight: 800; font-size: 17px; }
+    .provider h2 { margin: 0 0 3px; font-size: 16px; }
+    .provider-subtitle { color: var(--muted); font-size: 11px; }
+    .field-label { display: block; margin: 0 0 7px; color: #c5ccda; font-size: 11px; font-weight: 650; letter-spacing: .04em; }
+    .url-field { display: flex; gap: 6px; }
+    .url-input {
+      min-width: 0; width: 100%; padding: 11px 10px; border-radius: 10px;
+      border: 1px solid #ffffff1b; background: #070a10; color: var(--text); font-size: 12px;
+      outline: none; transition: border-color .2s, box-shadow .2s;
     }
-    .deploy {
-      position: relative; display: flex; width: 100%; min-height: 74px; align-items: center; justify-content: center; gap: 13px;
-      border: 1px solid #ffffff35; border-radius: 18px; cursor: pointer;
-      color: white; font: inherit; font-size: 17px; font-weight: 680; letter-spacing: .01em;
-      background: linear-gradient(110deg, #ff4d6820, #5796ff26 48%, #54f2a11b), #151923;
-      box-shadow: inset 0 1px #ffffff20, 0 8px 30px #0006;
-      transition: transform .22s ease, border-color .22s ease, background .22s ease;
-      -webkit-tap-highlight-color: transparent;
+    .url-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+    .url-input::placeholder { color: #626d80; }
+    .small-button {
+      flex: 0 0 auto; padding: 0 10px; border: 1px solid #ffffff20; border-radius: 10px;
+      background: #ffffff08; color: #dce2ed; font-size: 11px; cursor: pointer;
     }
-    .deploy:hover:not(:disabled) { transform: translateY(-2px); border-color: #ffffff70; background: linear-gradient(110deg, #ff4d6833, #5796ff38 48%, #54f2a12b), #191e2a; }
-    .deploy-wrap:has(.deploy:hover:not(:disabled))::before { opacity: 1; filter: blur(19px); }
-    .deploy:active:not(:disabled) { transform: translateY(1px) scale(.99); }
-    .deploy:focus-visible { outline: 2px solid white; outline-offset: 5px; }
-    .deploy:disabled { cursor: wait; opacity: .8; }
-    .arrow { font-size: 22px; line-height: 1; transition: transform .2s ease; }
-    .deploy:hover .arrow { transform: translateX(4px); }
+    .small-button:hover { background: #ffffff12; }
+    .helper { min-height: 32px; margin: 7px 0 12px; color: #7f899c; font-size: 10px; line-height: 1.5; }
+    .actions { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+    .deploy-button {
+      display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px;
+      padding: 10px 12px; border: 1px solid color-mix(in srgb, var(--accent) 42%, #ffffff20);
+      border-radius: 12px; color: white; font-weight: 700; font-size: 13px; cursor: pointer;
+      background: linear-gradient(110deg, var(--accent-soft), #ffffff08), #151923;
+      box-shadow: inset 0 1px #ffffff13; transition: transform .2s, border-color .2s, background .2s;
+    }
+    .deploy-button:hover:not(:disabled) { transform: translateY(-1px); border-color: var(--accent); }
+    .deploy-button:active:not(:disabled) { transform: translateY(1px); }
+    .deploy-button:focus-visible, .small-button:focus-visible { outline: 2px solid white; outline-offset: 3px; }
+    .deploy-button:disabled { cursor: wait; opacity: .65; }
+    .deploy-button .arrow { font-size: 17px; }
+    .save-button { min-height: 44px; }
+    .provider-status { display: flex; align-items: center; gap: 7px; margin-top: 13px; color: #aeb7c8; font-size: 11px; overflow-wrap: anywhere; }
+    .status-dot { flex: 0 0 6px; width: 6px; height: 6px; border-radius: 50%; background: #8792a6; }
+    .provider-status.ready .status-dot { background: var(--accent); box-shadow: 0 0 9px var(--accent); }
+    .provider-status.busy .status-dot { background: var(--blue); box-shadow: 0 0 9px #5796ffaa; animation: pulse 1s infinite; }
+    .provider-status.success .status-dot { background: var(--green); box-shadow: 0 0 9px #54f2a1aa; }
+    .provider-status.error .status-dot { background: var(--red); box-shadow: 0 0 9px #ff4d68aa; }
     .activity {
-      display: flex; align-items: flex-start; gap: 12px; padding: 15px;
+      display: flex; align-items: flex-start; gap: 12px; margin-top: 16px; padding: 15px;
       border: 1px solid #ffffff0e; border-radius: 16px; background: #00000020;
     }
-    .activity-icon {
-      flex: 0 0 30px; width: 30px; height: 30px; display: grid; place-items: center;
-      border-radius: 10px; color: var(--blue); background: #5796ff12;
-    }
+    .activity-icon { flex: 0 0 30px; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 10px; color: var(--blue); background: #5796ff12; }
     .activity-icon.success { color: var(--green); background: #54f2a112; }
     .activity-icon.error { color: var(--red); background: #ff4d6812; }
     .activity-copy { min-width: 0; flex: 1; }
-    .activity-title { margin: 1px 0 5px; font-size: 13px; font-weight: 600; }
+    .activity-title { margin: 1px 0 5px; font-size: 13px; font-weight: 650; }
     .activity-message { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.55; overflow-wrap: anywhere; }
-    .time { margin-top: 10px; color: #697386; font-size: 10px; letter-spacing: .04em; }
+    .time { margin-top: 9px; color: #697386; font-size: 10px; letter-spacing: .03em; }
+    .privacy-note { margin: 15px 2px 0; color: #778195; font-size: 10px; line-height: 1.6; }
     @keyframes drift { from { transform: translate3d(-1%, -1%, 0) scale(1); } to { transform: translate3d(1%, 1%, 0) scale(1.06); } }
     @keyframes appear { from { opacity: 0; transform: translateY(12px) scale(.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
     @keyframes pulse { 50% { opacity: .35; } }
-    @media (max-width: 420px) { .panel { padding: 23px; border-radius: 24px; } .deploy { min-height: 68px; } }
+    @media (max-width: 620px) { body { padding: 16px 12px; } .workspace { padding: 21px; border-radius: 24px; } .provider-grid { grid-template-columns: 1fr; } .provider { padding: 16px; } }
     @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; } }
   </style>
 </head>
 <body>
   <div class="ambient" aria-hidden="true"></div>
-  <main class="panel">
+  <main class="workspace">
     <div class="topline">
       <div class="lights" aria-hidden="true"><span class="light red"></span><span class="light green"></span><span class="light blue"></span></div>
-      <div class="status" id="status"><span class="status-dot"></span><span id="statusText">Ready</span></div>
+      <div class="eyebrow">Deployment workspace</div>
     </div>
+    <h1>Deploy your project</h1>
+    <p class="intro">Choose a provider to trigger its deployment. Configure each webhook once; the URLs are saved only in this browser.</p>
 
-    <div class="deploy-wrap">
-      <button class="deploy" id="deployButton" type="button">
-        <span id="buttonText">Deploy Now</span><span class="arrow" aria-hidden="true">↗</span>
-      </button>
-    </div>
+    <section class="provider-grid" aria-label="Deployment providers">
+      <article class="provider buddy" data-provider="buddy">
+        <div class="provider-head">
+          <div class="provider-mark" aria-hidden="true">B</div>
+          <div><h2>Buddy Works</h2><div class="provider-subtitle">Pipeline webhook</div></div>
+        </div>
+        <label class="field-label" for="buddyUrl">Webhook URL</label>
+        <div class="url-field">
+          <input class="url-input" id="buddyUrl" type="password" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://…">
+          <button class="small-button" type="button" data-action="toggle" aria-label="Show Buddy Works webhook">Show</button>
+        </div>
+        <p class="helper">Paste the trigger webhook URL from your Buddy Works pipeline.</p>
+        <div class="actions">
+          <button class="deploy-button" type="button" data-action="deploy"><span>Deploy with Buddy</span><span class="arrow" aria-hidden="true">↗</span></button>
+          <button class="small-button save-button" type="button" data-action="save">Save</button>
+        </div>
+        <div class="provider-status" id="buddyStatus" role="status" aria-live="polite"><span class="status-dot"></span><span>Webhook not configured</span></div>
+      </article>
+
+      <article class="provider deployhq" data-provider="deployhq">
+        <div class="provider-head">
+          <div class="provider-mark" aria-hidden="true">D</div>
+          <div><h2>DeployHQ</h2><div class="provider-subtitle">Deployment webhook</div></div>
+        </div>
+        <label class="field-label" for="deployhqUrl">Webhook URL</label>
+        <div class="url-field">
+          <input class="url-input" id="deployhqUrl" type="password" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://…">
+          <button class="small-button" type="button" data-action="toggle" aria-label="Show DeployHQ webhook">Show</button>
+        </div>
+        <p class="helper">Paste the webhook URL configured for your DeployHQ project.</p>
+        <div class="actions">
+          <button class="deploy-button" type="button" data-action="deploy"><span>Deploy with DeployHQ</span><span class="arrow" aria-hidden="true">↗</span></button>
+          <button class="small-button save-button" type="button" data-action="save">Save</button>
+        </div>
+        <div class="provider-status" id="deployhqStatus" role="status" aria-live="polite"><span class="status-dot"></span><span>Webhook not configured</span></div>
+      </article>
+    </section>
 
     <section class="activity" aria-live="polite" aria-atomic="true">
       <div class="activity-icon" id="activityIcon" aria-hidden="true">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v3m0 12v3M3 12h3m12 0h3"/><circle cx="12" cy="12" r="5"/></svg>
       </div>
       <div class="activity-copy">
-        <p class="activity-title" id="activityTitle">Standing by</p>
-        <p class="activity-message" id="activityMessage">Ready when you are.</p>
+        <p class="activity-title" id="activityTitle">Ready when you are</p>
+        <p class="activity-message" id="activityMessage">Configure a provider webhook, save it, then trigger that provider's deployment.</p>
         <div class="time" id="attemptTime">No attempts yet</div>
       </div>
     </section>
+    <p class="privacy-note">Webhook URLs are stored in this browser's local storage, not in the website files. Avoid using this on a shared device. Browser storage is not an encrypted secret vault.</p>
   </main>
 
   <script>
-    // Replace this placeholder with your webhook URL before use.
-    const WEBHOOK_URL = "https://asia.buddy.works/minecade/serverpulse/pipelines/pipeline/7427/trigger-webhook?token=57d056ed1c39583e8e0685f7a92ce4b2bdbb83a06a7d8591c05a2cd164fc9c87996872dc84e4217e92395eca2562622b";
+    const STORAGE_KEYS = {
+      buddy: "workspace-trash.webhook.buddy",
+      deployhq: "workspace-trash.webhook.deployhq"
+    };
 
-    const deployButton = document.getElementById("deployButton");
-    const buttonText = document.getElementById("buttonText");
-    const status = document.getElementById("status");
-    const statusText = document.getElementById("statusText");
     const activityIcon = document.getElementById("activityIcon");
     const activityTitle = document.getElementById("activityTitle");
     const activityMessage = document.getElementById("activityMessage");
     const attemptTime = document.getElementById("attemptTime");
 
-    function setStatus(state, label, title, message) {
-      status.className = "status" + (state === "busy" ? " busy" : state === "error" ? " error" : "");
-      statusText.textContent = label;
+    function providerElements(card) {
+      const provider = card.dataset.provider;
+      return {
+        provider,
+        name: provider === "buddy" ? "Buddy Works" : "DeployHQ",
+        input: card.querySelector(".url-input"),
+        deployButton: card.querySelector('[data-action="deploy"]'),
+        status: document.getElementById(provider + "Status")
+      };
+    }
+
+    function setProviderStatus(statusElement, state, message) {
+      statusElement.className = "provider-status" + (state ? " " + state : "");
+      statusElement.replaceChildren();
+      const dot = document.createElement("span");
+      dot.className = "status-dot";
+      const text = document.createElement("span");
+      text.textContent = message;
+      statusElement.append(dot, text);
+    }
+
+    function setActivity(state, title, message, timeLabel) {
       activityIcon.className = "activity-icon" + (state === "success" ? " success" : state === "error" ? " error" : "");
       activityTitle.textContent = title;
       activityMessage.textContent = message;
+      attemptTime.textContent = timeLabel || "";
     }
 
-    deployButton.addEventListener("click", async () => {
-      if (deployButton.disabled) return;
-      if (!WEBHOOK_URL || WEBHOOK_URL === "PASTE_YOUR_COPIED_BUDDY_WEBHOOK_URL_HERE") {
-        setStatus("error", "Setup needed", "Webhook URL missing", "Replace the placeholder in index.html with your webhook URL.");
-        attemptTime.textContent = "Not sent · " + new Date().toLocaleString();
-        return;
-      }
+    function readSavedWebhook(provider) {
+      try { return localStorage.getItem(STORAGE_KEYS[provider]) || ""; }
+      catch { return ""; }
+    }
 
-      deployButton.disabled = true;
-      buttonText.textContent = "Deploying…";
-      setStatus("busy", "Sending", "Request in progress", "Sending the deploy request to the webhook.");
-      attemptTime.textContent = "Attempted · " + new Date().toLocaleString();
-
+    function validateWebhook(value) {
       try {
-        const response = await fetch(WEBHOOK_URL, { method: "POST" });
-        if (response.ok) {
-          setStatus("success", "Request accepted", "Webhook request sent", "The endpoint returned HTTP " + response.status + ".");
-        } else {
-          setStatus("error", "Request failed", "Webhook returned an error", "The endpoint returned HTTP " + response.status + ".");
-        }
-      } catch (error) {
-        setStatus("error", "Connection issue", "Could not confirm the request", "The browser blocked the request or could not reach the endpoint. Check the webhook URL and CORS support.");
-      } finally {
-        deployButton.disabled = false;
-        buttonText.textContent = "Deploy Now";
+        const url = new URL(value);
+        return url.protocol === "https:" && Boolean(url.hostname);
+      } catch { return false; }
+    }
+
+    document.querySelectorAll(".provider").forEach((card) => {
+      const elements = providerElements(card);
+      const savedUrl = readSavedWebhook(elements.provider);
+      if (savedUrl) {
+        elements.input.value = savedUrl;
+        setProviderStatus(elements.status, "ready", "Webhook saved in this browser");
       }
+
+      card.querySelector('[data-action="toggle"]').addEventListener("click", (event) => {
+        const button = event.currentTarget;
+        const showing = elements.input.type === "text";
+        elements.input.type = showing ? "password" : "text";
+        button.textContent = showing ? "Show" : "Hide";
+        button.setAttribute("aria-label", (showing ? "Show " : "Hide ") + elements.name + " webhook");
+      });
+
+      card.querySelector('[data-action="save"]').addEventListener("click", () => {
+        const value = elements.input.value.trim();
+        if (!value) {
+          setProviderStatus(elements.status, "error", "Enter a webhook URL first");
+          return;
+        }
+        if (!validateWebhook(value)) {
+          setProviderStatus(elements.status, "error", "Enter a valid HTTPS URL");
+          return;
+        }
+        try {
+          localStorage.setItem(STORAGE_KEYS[elements.provider], value);
+          setProviderStatus(elements.status, "ready", "Webhook saved in this browser");
+          setActivity("", elements.name + " webhook saved", "The URL was saved locally in this browser. It was not sent to a server by the Save action.", "Saved · " + new Date().toLocaleString());
+        } catch {
+          setProviderStatus(elements.status, "error", "Browser storage unavailable");
+          setActivity("error", "Could not save webhook", "This browser may have local storage disabled or full.", "Not saved · " + new Date().toLocaleString());
+        }
+      });
+
+      elements.input.addEventListener("input", () => {
+        const saved = readSavedWebhook(elements.provider);
+        if (elements.input.value.trim() !== saved) {
+          setProviderStatus(elements.status, "", "Unsaved changes");
+        } else if (saved) {
+          setProviderStatus(elements.status, "ready", "Webhook saved in this browser");
+        } else {
+          setProviderStatus(elements.status, "", "Webhook not configured");
+        }
+      });
+
+      elements.deployButton.addEventListener("click", async () => {
+        if (elements.deployButton.disabled) return;
+        const value = elements.input.value.trim();
+        const saved = readSavedWebhook(elements.provider);
+        if (!value || !validateWebhook(value)) {
+          setProviderStatus(elements.status, "error", "Enter a valid HTTPS webhook URL");
+          setActivity("error", elements.name + " is not configured", "Enter a valid HTTPS URL, then save it before deploying.", "Not sent · " + new Date().toLocaleString());
+          return;
+        }
+        if (value !== saved) {
+          setProviderStatus(elements.status, "error", "Save this URL before deploying");
+          setActivity("error", "Unsaved webhook changes", "Save the " + elements.name + " webhook before triggering it.", "Not sent · " + new Date().toLocaleString());
+          return;
+        }
+
+        elements.deployButton.disabled = true;
+        const buttonLabel = elements.deployButton.querySelector("span");
+        const originalLabel = buttonLabel.textContent;
+        buttonLabel.textContent = "Sending…";
+        setProviderStatus(elements.status, "busy", "Sending request…");
+        setActivity("", elements.name + " request in progress", "Sending a POST request to the configured webhook.", "Attempted · " + new Date().toLocaleString());
+
+        try {
+          const response = await fetch(value, { method: "POST" });
+          if (response.ok) {
+            setProviderStatus(elements.status, "success", "HTTP " + response.status + " · request accepted");
+            setActivity("success", elements.name + " webhook responded", "The endpoint returned HTTP " + response.status + ". This confirms the HTTP response, not necessarily completion of the deployment pipeline.", "Responded · " + new Date().toLocaleString());
+          } else {
+            setProviderStatus(elements.status, "error", "HTTP " + response.status + " · request failed");
+            setActivity("error", elements.name + " returned an error", "The webhook endpoint returned HTTP " + response.status + ".", "Failed · " + new Date().toLocaleString());
+          }
+        } catch {
+          setProviderStatus(elements.status, "error", "Could not confirm response");
+          setActivity("error", elements.name + " response could not be confirmed", "The browser could not read a response. This may be caused by CORS or a network issue; the page cannot reliably tell whether the provider received the request.", "Unconfirmed · " + new Date().toLocaleString());
+        } finally {
+          elements.deployButton.disabled = false;
+          buttonLabel.textContent = originalLabel;
+        }
+      });
     });
   </script>
 </body>
