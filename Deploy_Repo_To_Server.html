@@ -68,7 +68,7 @@
       background: #10141e; border-color: #ffffff25;
       box-shadow: 0 0 0 100vmax #000b, 0 24px 80px #000c;
     }
-    .workspace:has(.settings-panel:not([hidden])) { animation: none; }
+    .workspace:has(.settings-panel:not([hidden])) { animation: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
     .settings-links { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
     .settings-link { display: inline-flex; align-items: center; justify-content: center; min-height: 34px; padding: 0 11px; border: 1px solid #ffffff20; border-radius: 10px; background: #ffffff08; color: #dce2ed; font-size: 11px; text-decoration: none; }
     .settings-link:hover { background: #ffffff12; border-color: var(--accent); }
@@ -152,8 +152,8 @@
           <div class="provider-heading"><h2>Buddy Works</h2><div class="provider-subtitle">Pipeline webhook</div></div>
           <button class="small-button" type="button" data-action="settings" aria-expanded="false" aria-controls="buddySettings">⚙ Settings</button>
         </div>
-        <section class="settings-panel" id="buddySettings" hidden aria-label="Buddy Works settings">
-          <p class="settings-title">Pipeline settings</p>
+        <section class="settings-panel" id="buddySettings" hidden role="dialog" aria-modal="true" aria-labelledby="buddySettingsTitle" aria-label="Buddy Works settings">
+          <p class="settings-title" id="buddySettingsTitle">Pipeline settings</p>
           <div class="settings-links"><a class="settings-link" href="https://asia.buddy.works/minecade" target="_blank" rel="noopener noreferrer">Open Buddy Works ↗</a></div>
           <label class="field-label" for="buddyUrl">Webhook URL</label>
           <div class="url-field">
@@ -187,8 +187,8 @@
           <div class="provider-heading"><h2>DeployHQ</h2><div class="provider-subtitle">Deployment webhook</div></div>
           <button class="small-button" type="button" data-action="settings" aria-expanded="false" aria-controls="deployhqSettings">⚙ Settings</button>
         </div>
-        <section class="settings-panel" id="deployhqSettings" hidden aria-label="DeployHQ deployment settings">
-          <p class="settings-title">Deployment settings</p>
+        <section class="settings-panel" id="deployhqSettings" hidden role="dialog" aria-modal="true" aria-labelledby="deployhqSettingsTitle" aria-label="DeployHQ deployment settings">
+          <p class="settings-title" id="deployhqSettingsTitle">Deployment settings</p>
           <div class="settings-links"><a class="settings-link" href="https://minecade.deployhq.com/projects" target="_blank" rel="noopener noreferrer">Open DeployHQ Projects ↗</a></div>
           <label class="field-label" for="deployhqUrl">Webhook URL</label>
           <div class="url-field">
@@ -528,6 +528,15 @@
           elements.deployButton.disabled = false;
           buttonLabel.textContent = originalLabel;
         }
+      });
+    });
+
+    document.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape") return;
+      document.querySelectorAll(".settings-panel:not([hidden])").forEach((panel) => {
+        panel.hidden = true;
+        const settingsButton = panel.closest(".provider").querySelector('[data-action="settings"]');
+        if (settingsButton) settingsButton.setAttribute("aria-expanded", "false");
       });
     });
   </script>
