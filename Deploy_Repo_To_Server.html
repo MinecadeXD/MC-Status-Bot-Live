@@ -146,7 +146,11 @@
             <input class="url-input" id="buddyUrl" type="password" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://…">
             <button class="small-button" type="button" data-action="toggle" aria-label="Show Buddy Works webhook">Show</button>
           </div>
-          <p class="settings-note">The webhook URL is stored only in this browser.</p>
+          <div class="settings-field">
+            <label class="field-label" for="buddyBranch">Branch</label>
+            <input class="url-input" id="buddyBranch" type="text" autocomplete="off" spellcheck="false" placeholder="dev" value="dev">
+          </div>
+          <p class="settings-note">The webhook URL and branch are stored only in this browser. Refresh and clear cache are enabled for every deployment.</p>
           <div class="settings-actions">
             <button class="small-button" type="button" data-action="cancel-settings">Cancel</button>
             <button class="deploy-button" type="button" data-action="save-settings">Save settings</button>
@@ -212,7 +216,8 @@
       buddy: "workspace-trash.webhook.buddy",
       deployhq: "workspace-trash.webhook.deployhq",
       deployhqCloneUrl: "workspace-trash.deployhq.cloneUrl",
-      deployhqBranch: "workspace-trash.deployhq.branch"
+      deployhqBranch: "workspace-trash.deployhq.branch",
+      buddyBranch: "workspace-trash.buddy.branch"
     };
     const DEPLOYHQ_CORS_PROXY = "https://cors-anywhere.herokuapp.com/";
 
@@ -272,7 +277,7 @@
       const settingsPanel = card.querySelector(".settings-panel");
       const settingsButton = card.querySelector('[data-action="settings"]');
       const cloneInput = elements.provider === "deployhq" ? document.getElementById("deployhqCloneUrl") : null;
-      const branchInput = elements.provider === "deployhq" ? document.getElementById("deployhqBranch") : null;
+      const branchInput = document.getElementById(elements.provider === "buddy" ? "buddyBranch" : "deployhqBranch");
 
       function restoreSettingsFields() {
         elements.input.value = readSavedWebhook(elements.provider);
@@ -281,6 +286,9 @@
             cloneInput.value = localStorage.getItem(STORAGE_KEYS.deployhqCloneUrl) || "";
             branchInput.value = localStorage.getItem(STORAGE_KEYS.deployhqBranch) || "main";
           } catch { branchInput.value = "main"; }
+        } else {
+          try { branchInput.value = localStorage.getItem(STORAGE_KEYS.buddyBranch) || "dev"; }
+          catch { branchInput.value = "dev"; }
         }
       }
 
@@ -289,6 +297,9 @@
           cloneInput.value = localStorage.getItem(STORAGE_KEYS.deployhqCloneUrl) || "";
           branchInput.value = localStorage.getItem(STORAGE_KEYS.deployhqBranch) || "main";
         } catch { branchInput.value = "main"; }
+      } else {
+        try { branchInput.value = localStorage.getItem(STORAGE_KEYS.buddyBranch) || "dev"; }
+        catch { branchInput.value = "dev"; }
       }
 
       settingsButton.addEventListener("click", () => {
@@ -311,7 +322,12 @@
         }
 
         let cloneUrl = "";
-        let branch = "main";
+        let branch = branchInput.value.trim();
+        if (!branch) {
+          setProviderStatus(elements.status, "error", "Enter a branch name");
+          setActivity("error", elements.name + " settings not saved", "Enter a branch name before saving settings.", "Not saved · " + new Date().toLocaleString());
+          return;
+        }
         if (elements.provider === "deployhq") {
           cloneUrl = cloneInput.value.trim();
           branch = branchInput.value.trim() || "main";
@@ -332,13 +348,16 @@
             localStorage.setItem(STORAGE_KEYS.deployhqCloneUrl, cloneUrl);
             localStorage.setItem(STORAGE_KEYS.deployhqBranch, branch);
             branchInput.value = branch;
+          } else {
+            localStorage.setItem(STORAGE_KEYS.buddyBranch, branch);
+            branchInput.value = branch;
           }
           settingsPanel.hidden = true;
           settingsButton.setAttribute("aria-expanded", "false");
           setProviderStatus(elements.status, "ready", "Settings saved in this browser");
           setActivity("", elements.name + " settings saved", elements.provider === "deployhq"
             ? "Webhook URL, Git clone URL, and branch were saved locally in this browser."
-            : "The webhook URL was saved locally in this browser.", "Saved · " + new Date().toLocaleString());
+            : "The webhook URL and branch (" + branch + ") were saved locally in this browser.", "Saved · " + new Date().toLocaleString());
         } catch {
           setProviderStatus(elements.status, "error", "Browser storage unavailable");
           setActivity("error", "Could not save settings", "This browser may have local storage disabled or full.", "Not saved · " + new Date().toLocaleString());
@@ -382,7 +401,23 @@
         let deployPayload = null;
         let requestUrl = value;
         const requestOptions = { method: "POST" };
-        if (elements.provider === "deployhq") {
+        if (elements.provider === "buddy") {
+          let branch = "dev";
+          try { branch = (localStorage.getItem(STORAGE_KEYS.buddyBranch) || "dev").trim() || "dev"; }
+          catch {
+            setProviderStatus(elements.status, "error", "Browser storage unavailable");
+            setActivity("error", "Buddy Works settings unavailable", "Allow browser storage and save the branch before deploying.", "Not sent · " + new Date().toLocaleString());
+            return;
+          }
+          deployPayload = {
+            refresh: true,
+            clear_cache: true,
+            comment: "Triggered via custom static dashboard button",
+            branch: { name: branch }
+          };
+          requestOptions.headers = { "Content-Type": "application/json" };
+          requestOptions.body = JSON.stringify(deployPayload);
+        } else if (elements.provider === "deployhq") {
           let cloneUrl = "";
           let branch = "main";
           try {
@@ -415,7 +450,7 @@
         setActivity("", elements.name + " request in progress", "Sending a POST request to the configured webhook.", "Attempted · " + new Date().toLocaleString());
 
         try {
-          const response = await fetch(requestUrl, elements.provider === "deployhq" ? requestOptions : { method: "POST" });
+          const response = await fetch(requestUrl, elements.provider === "deployhq" || elements.provider === "buddy" ? requestOptions : { method: "POST" });
           if (response.ok) {
             setProviderStatus(elements.status, "success", "HTTP " + response.status + " · request accepted");
             setActivity("success", elements.name + " webhook responded", elements.provider === "deployhq"
