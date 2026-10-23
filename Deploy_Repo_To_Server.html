@@ -148,7 +148,7 @@
           </div>
           <div class="settings-field">
             <label class="field-label" for="buddyBranch">Branch</label>
-            <input class="url-input" id="buddyBranch" type="text" autocomplete="off" spellcheck="false" placeholder="dev" value="dev">
+            <input class="url-input" id="buddyBranch" type="text" autocomplete="off" spellcheck="false" placeholder="main" value="main">
           </div>
           <div class="settings-field">
             <label class="field-label"><input id="buddyRefresh" type="checkbox" checked> Refresh</label>
@@ -296,11 +296,11 @@
           } catch { branchInput.value = "main"; }
         } else {
           try {
-            branchInput.value = localStorage.getItem(STORAGE_KEYS.buddyBranch) || "dev";
+            branchInput.value = localStorage.getItem(STORAGE_KEYS.buddyBranch) || "main";
             refreshInput.checked = localStorage.getItem(STORAGE_KEYS.buddyRefresh) !== "false";
             clearCacheInput.checked = localStorage.getItem(STORAGE_KEYS.buddyClearCache) !== "false";
           } catch {
-            branchInput.value = "dev";
+            branchInput.value = "main";
             refreshInput.checked = true;
             clearCacheInput.checked = true;
           }
@@ -314,11 +314,11 @@
         } catch { branchInput.value = "main"; }
       } else {
         try {
-          branchInput.value = localStorage.getItem(STORAGE_KEYS.buddyBranch) || "dev";
+          branchInput.value = localStorage.getItem(STORAGE_KEYS.buddyBranch) || "main";
           refreshInput.checked = localStorage.getItem(STORAGE_KEYS.buddyRefresh) !== "false";
           clearCacheInput.checked = localStorage.getItem(STORAGE_KEYS.buddyClearCache) !== "false";
         } catch {
-          branchInput.value = "dev";
+          branchInput.value = "main";
           refreshInput.checked = true;
           clearCacheInput.checked = true;
         }
@@ -426,8 +426,8 @@
         let requestUrl = value;
         const requestOptions = { method: "POST" };
         if (elements.provider === "buddy") {
-          let branch = "dev";
-          try { branch = (localStorage.getItem(STORAGE_KEYS.buddyBranch) || "dev").trim() || "dev"; }
+          let branch = "main";
+          try { branch = (localStorage.getItem(STORAGE_KEYS.buddyBranch) || "main").trim() || "main"; }
           catch {
             setProviderStatus(elements.status, "error", "Browser storage unavailable");
             setActivity("error", "Buddy Works settings unavailable", "Allow browser storage and save the branch before deploying.", "Not sent · " + new Date().toLocaleString());
