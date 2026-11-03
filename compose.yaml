@@ -1,0 +1,21 @@
+name: "mcstatusbot"
+
+services:
+  mcpingserver:
+    image: rar1871/mcpingserver:latest
+    environment:
+      # point the ping helper to your external Aiven for Redis service URL
+      - REDIS_URL=${REDIS_URL} 
+
+  mcstatusbot:
+    image: rar1871/mcstatusbot:latest
+    environment:
+      - CLIENT_ID=${CLIENT_ID}
+      - TOKEN=${TOKEN}
+      - DATABASE_TYPE=mongodb
+      # point the bot to your external Aiven for MongoDB URI
+      - DATABASE_URL=${DATABASE_URL} 
+      # point the bot to the internal runtime container handling the pings
+      - PING_SERVER_URL=http://mcpingserver:3000 
+    depends_on:
+      - mcpingserver
