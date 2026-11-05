@@ -43,7 +43,7 @@ function ensureDependencies() {
 ensureDependencies();
 
 const dotenv = require('dotenv');
-const { Client, EmbedBuilder, GatewayIntentBits } = require('discord.js');
+const { Client, EmbedBuilder, GatewayIntentBits, PermissionsBitField } = require('discord.js');
 const { status: statusJava, statusBedrock } = require('minecraft-server-util');
 
 const ENV_PATH = path.join(__dirname, '.env');
@@ -246,20 +246,15 @@ function embedField(message, name) {
 
 async function discoverStatusMessages() {
     const found = new Map(SERVERS.map((server) => [server.id, []]));
-    let before;
 
-    while (true) {
-        const page = await channel.messages.fetch({ limit: 100, ...(before ? { before } : {}) });
-        if (page.size === 0) break;
+    // The status channel is dedicated to these embeds. Checking the newest
+    // messages is enough for recovery and avoids paging through years of history.
+    const page = await channel.messages.fetch({ limit: 100 });
 
-        for (const message of page.values()) {
-            const id = footerId(message);
-            if (id) found.get(id).push(message);
-        }
-
-        const oldest = [...page.values()].reduce((a, b) => a.createdTimestamp < b.createdTimestamp ? a : b);
-        if (oldest.id === before || page.size < 100) break;
-        before = oldest.id;
+    for (const message of page.values()) {
+        if (message.author?.id !== client.user.id) continue;
+        const id = footerId(message);
+        if (id) found.get(id).push(message);
     }
 
     for (const server of SERVERS) {
@@ -358,18 +353,53 @@ async function runStatusCycle() {
 
     try {
         if (!channel) {
+            console.log(`Fetching configured Discord status channel ${CHANNEL_ID}...`);
             channel = await client.channels.fetch(CHANNEL_ID);
+
             if (!channel?.isTextBased() || !channel.messages) {
-                throw new Error('STATUS_CHANNEL_ID must point to a text channel the bot can access.');
+                throw new Error('STATUS_CHANNEL_ID must point to an accessible Discord text channel.');
             }
+
+            if (channel.guild && typeof channel.permissionsFor === 'function') {
+                const permissions = channel.permissionsFor(client.user);
+                const requiredPermissions = [
+                    ['ViewChannel', PermissionsBitField.Flags.ViewChannel],
+                    ['SendMessages', PermissionsBitField.Flags.SendMessages],
+                    ['EmbedLinks', PermissionsBitField.Flags.EmbedLinks],
+                    ['ReadMessageHistory', PermissionsBitField.Flags.ReadMessageHistory]
+                ];
+                const missing = requiredPermissions
+                    .filter(([, flag]) => !permissions?.has(flag))
+                    .map(([name]) => name);
+
+                if (missing.length > 0) {
+                    throw new Error(
+                        `The bot is missing channel permissions: ${missing.join(', ')}. ` +
+                        'Grant these permissions to the bot in the configured status channel. ' +
+                        'ReadMessageHistory is required to recover existing status messages without duplicates.'
+                    );
+                }
+            }
+
+            console.log(`Status channel found: #${channel.name ?? 'unknown'} (${CHANNEL_ID}).`);
         }
 
-        if (!messagesDiscovered) await discoverStatusMessages();
+        if (!messagesDiscovered) {
+            console.log('Checking recent channel history for existing status messages...');
+            await discoverStatusMessages();
+        }
         await Promise.allSettled(SERVERS.map((server) => server.enabled
             ? updateOneServer(server)
             : removeDisabledStatusMessage(server)));
     } catch (error) {
-        console.error('Status update cycle failed:', error);
+        const code = error?.code ?? error?.rawError?.code;
+        const status = error?.status ?? error?.httpStatus;
+        console.error(
+            'Status update cycle failed:',
+            error?.message ?? error,
+            code ? `(Discord/API code: ${code})` : '',
+            status ? `(HTTP status: ${status})` : ''
+        );
     } finally {
         cycleRunning = false;
     }
@@ -377,6 +407,7 @@ async function runStatusCycle() {
 
 client.once('clientReady', () => {
     console.log(`Connected as ${client.user.tag}.`);
+    console.log(`Monitoring ${SERVERS.filter((server) => server.enabled).length} enabled server(s); update interval: ${UPDATE_INTERVAL_MS / 60_000} minute(s).`);
     console.log('KODARI_READY');
     void runStatusCycle();
     updateTimer = setInterval(() => void runStatusCycle(), UPDATE_INTERVAL_MS);
