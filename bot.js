@@ -99,7 +99,8 @@ function buildServers() {
             port,
             type,
             showPlayers: booleanEnv(`${prefix}_SHOW_PLAYERS`, true),
-            showMotd: booleanEnv(`${prefix}_SHOW_MOTD`, true)
+            showMotd: booleanEnv(`${prefix}_SHOW_MOTD`, true),
+            iconUrl: process.env[`${prefix}_ICON_URL`]?.trim() || null
         };
     });
 
@@ -180,57 +181,52 @@ async function checkServer(server) {
     }
 }
 
+function formatCheckTime(date) {
+    return new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true }).format(date).replace(/\\b(am|pm)\\b/i, (m) => m.toUpperCase()) + ' IST';
+}
+
+function parseCheckTime(value) {
+    if (!value) return null;
+    const iso = new Date(value);
+    if (/^\\d{4}-\\d{2}-\\d{2}T/.test(value) && Number.isFinite(iso.getTime())) return iso;
+    const m = String(value).match(/^(\\d{2}) ([A-Za-z]{3}) (\\d{4}), (\\d{2}):(\\d{2}) (AM|PM) IST$/i);
+    if (!m) return null;
+    const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    const month = months.findIndex((v) => v.toLowerCase() === m[2].toLowerCase());
+    if (month < 0) return null;
+    let hour = Number(m[4]) % 12; if (m[6].toUpperCase() === 'PM') hour += 12;
+    return new Date(Date.UTC(Number(m[3]), month, Number(m[1]), hour, Number(m[5])) - 330 * 60000);
+}
+
 function makeEmbed(server, status, checkedAt) {
-    const isOnline = status.online;
+    const online = status.online;
     const result = status.result;
-    const successfulCheck = isOnline ? checkedAt : lastSuccessfulChecks.get(server.id);
-    const onlineCount = isOnline ? numericValue(result.players.online) : null;
-    const maxCount = isOnline ? numericValue(result.players.max) : null;
-    const version = isOnline
-        ? (typeof result.version === 'string' ? result.version : result.version?.name) || 'Unknown'
-        : 'Unavailable';
-    const names = isOnline ? readPlayerNames(result) : [];
-    const playerNames = !server.showPlayers
-        ? 'Hidden by configuration'
-        : !isOnline
-            ? 'Unavailable while offline'
-            : names.length > 0
-                ? truncate(names.join(', '), 1024)
-                : 'Not provided by the server status response';
-    const players = isOnline && onlineCount !== null && maxCount !== null
-        ? `${onlineCount} / ${maxCount}`
-        : isOnline ? 'Unavailable' : 'Unavailable while offline';
-
+    const lastCheck = online ? checkedAt : lastSuccessfulChecks.get(server.id);
+    const count = online ? numericValue(result.players.online) : null;
+    const max = online ? numericValue(result.players.max) : null;
+    const version = online ? ((typeof result.version === 'string' ? result.version : result.version?.name) || 'Unknown') : 'Unavailable';
+    const names = online ? readPlayerNames(result) : [];
+    const playerText = !server.showPlayers ? 'Player list hidden' : !online ? 'Unavailable while offline' : names.length ? truncate(names.join(', '), 1024) : 'Not provided by server';
+    const iconUrl = server.iconUrl || null;
     const embed = new EmbedBuilder()
-        .setColor(isOnline ? 0x2ecc71 : 0xe74c3c)
-        .setTitle(truncate(`${isOnline ? '🟢' : '🔴'} ${server.name}`, 256))
-        .setDescription(truncate(`**Edition:** ${server.type === 'java' ? 'Java' : 'Bedrock'}  •  **Address:** \`${server.host}:${server.port}\``, 4096))
+        .setColor(online ? 0x35b56a : 0xe05252)
+        .setAuthor({ name: (server.type === 'java' ? 'JAVA EDITION' : 'BEDROCK EDITION') + '  •  SERVER STATUS', ...(iconUrl ? { iconURL: iconUrl } : {}) })
+        .setTitle(truncate(server.name, 256))
+        .setDescription((online ? '🟢 **ONLINE**' : '🔴 **OFFLINE**') + '\\n' + '`' + server.host + ':' + server.port + '`')
         .addFields(
-            { name: 'Status', value: isOnline ? '🟢 Online' : '🔴 Offline', inline: true },
-            { name: 'Players', value: players, inline: true },
-            { name: 'Version', value: truncate(version, 1024), inline: true },
-            { name: 'Latency', value: isOnline ? `${Math.round(status.latency)} ms` : 'Unavailable', inline: true },
-            { name: 'Online player names', value: playerNames, inline: false }
+            { name: '👥  PLAYERS', value: online && count !== null && max !== null ? '**' + count + '** / ' + max : '—', inline: true },
+            { name: '🧩  VERSION', value: truncate(version, 1024), inline: true }
         );
-
+    if (server.showPlayers) embed.addFields({ name: 'ONLINE PLAYERS', value: playerText, inline: false });
     if (server.showMotd) {
-        const motd = isOnline ? readableMotd(result.motd) : '';
-        embed.addFields({
-            name: 'MOTD',
-            value: truncate(motd || (isOnline ? 'Not provided by the server' : 'Unavailable while offline'), 1024),
-            inline: false
-        });
+        const motd = online ? readableMotd(result.motd) : '';
+        embed.addFields({ name: 'SERVER MESSAGE', value: truncate(motd || (online ? 'No server message provided' : 'Server is unreachable'), 1024), inline: false });
     }
-
-    embed.addFields({
-        name: 'Last successful check (UTC)',
-        value: successfulCheck ? successfulCheck.toISOString() : 'No successful check yet',
-        inline: false
-    });
+    embed.addFields({ name: 'LAST SUCCESSFUL CHECK', value: lastCheck ? formatCheckTime(lastCheck) : 'No successful check yet', inline: false });
+    if (iconUrl) embed.setThumbnail(iconUrl);
     embed.setFooter({ text: FOOTERS.get(server.id) });
     return embed;
 }
-
 function footerId(message) {
     for (const server of SERVERS) {
         if (message.embeds?.some((embed) => (embed.footer?.text === FOOTERS.get(server.id) || embed.footer?.text === LEGACY_FOOTERS.get(server.id)))) {
@@ -264,13 +260,9 @@ async function discoverStatusMessages() {
 
         const [current, ...duplicates] = matches;
         statusMessages.set(server.id, current);
-        const lastSuccessText = embedField(current, 'Last successful check (UTC)');
-        const lastSuccessDate = lastSuccessText && lastSuccessText !== 'No successful check yet'
-            ? new Date(lastSuccessText)
-            : null;
-        if (lastSuccessDate && Number.isFinite(lastSuccessDate.getTime())) {
-            lastSuccessfulChecks.set(server.id, lastSuccessDate);
-        }
+        const lastSuccessText = embedField(current, 'LAST SUCCESSFUL CHECK') || embedField(current, 'Last successful check (UTC)');
+        const lastSuccessDate = parseCheckTime(lastSuccessText);
+        if (lastSuccessDate) lastSuccessfulChecks.set(server.id, lastSuccessDate);
         const savedStatus = embedField(current, 'Status');
         if (savedStatus) lastOnlineStates.set(server.id, savedStatus.includes('Online'));
 
