@@ -162,7 +162,6 @@ function numericValue(value) {
 async function checkServer(server) {
     if (!server.enabled) return null;
 
-    const startedAt = Date.now();
     try {
         const options = { timeout: CHECK_TIMEOUT_MS };
         const result = server.type === 'java'
@@ -170,11 +169,7 @@ async function checkServer(server) {
             : await statusBedrock(server.host, server.port, options);
 
         if (!result || !result.players) throw new Error('Invalid status response.');
-        return {
-            online: true,
-            result,
-            latency: numericValue(result.roundTripLatency) ?? (Date.now() - startedAt)
-        };
+        return { online: true, result };
     } catch (error) {
         console.warn(`[${server.name}] Status check failed: ${error.message}`);
         return { online: false, error };
@@ -272,8 +267,8 @@ async function discoverStatusMessages() {
         const lastSuccessText = embedField(current, 'LAST SUCCESSFUL CHECK') || embedField(current, 'Last successful check (UTC)');
         const lastSuccessDate = parseCheckTime(lastSuccessText);
         if (lastSuccessDate) lastSuccessfulChecks.set(server.id, lastSuccessDate);
-        const savedStatus = embedField(current, 'Status');
-        if (savedStatus) lastOnlineStates.set(server.id, savedStatus.includes('Online'));
+        const savedDescription = current.embeds?.[0]?.description || '';
+        if (savedDescription) lastOnlineStates.set(server.id, savedDescription.includes('🟢 **ONLINE**'));
 
         await Promise.allSettled(duplicates.map((duplicate) => duplicate.delete()));
         if (duplicates.length > 0) {
