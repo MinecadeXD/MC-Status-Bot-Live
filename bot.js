@@ -198,6 +198,14 @@ function parseCheckTime(value) {
     return new Date(Date.UTC(Number(m[3]), month, Number(m[1]), hour, Number(m[5])) - 330 * 60000);
 }
 
+function getServerIcon(server, status) {
+    if (server.iconUrl) return { url: server.iconUrl, file: null };
+    const favicon = status?.result?.favicon;
+    if (typeof favicon !== 'string') return { url: null, file: null };
+    const match = favicon.match(/^data:image\\/png;base64,([A-Za-z0-9+/=]+)$/i);
+    if (!match) return { url: null, file: null };
+    return { url: 'attachment://server-icon.png', file: { attachment: Buffer.from(match[1], 'base64'), name: 'server-icon.png' } };
+}
 function makeEmbed(server, status, checkedAt) {
     const online = status.online;
     const result = status.result;
@@ -207,7 +215,8 @@ function makeEmbed(server, status, checkedAt) {
     const version = online ? ((typeof result.version === 'string' ? result.version : result.version?.name) || 'Unknown') : 'Unavailable';
     const names = online ? readPlayerNames(result) : [];
     const playerText = !server.showPlayers ? 'Player list hidden' : !online ? 'Unavailable while offline' : names.length ? truncate(names.join(', '), 1024) : 'Not provided by server';
-    const iconUrl = server.iconUrl || null;
+    const icon = getServerIcon(server, status);
+    const iconUrl = icon.url;
     const embed = new EmbedBuilder()
         .setColor(online ? 0x35b56a : 0xe05252)
         .setAuthor({ name: (server.type === 'java' ? 'JAVA EDITION' : 'BEDROCK EDITION') + '  •  SERVER STATUS', ...(iconUrl ? { iconURL: iconUrl } : {}) })
@@ -225,7 +234,7 @@ function makeEmbed(server, status, checkedAt) {
     embed.addFields({ name: 'LAST SUCCESSFUL CHECK', value: lastCheck ? formatCheckTime(lastCheck) : 'No successful check yet', inline: false });
     if (iconUrl) embed.setThumbnail(iconUrl);
     embed.setFooter({ text: FOOTERS.get(server.id) });
-    return embed;
+    return { embed: embed, files: icon.file ? [icon.file] : [] };
 }
 function footerId(message) {
     for (const server of SERVERS) {
@@ -280,12 +289,12 @@ function isUnknownMessage(error) {
     return Number(error?.code ?? error?.rawError?.code) === 10008;
 }
 
-async function upsertMessage(server, embed) {
+async function upsertMessage(server, embed, files = []) {
     if (!server.enabled) return;
 
     const existing = statusMessages.get(server.id);
     if (!existing) {
-        const created = await channel.send({ embeds: [embed] });
+        const created = await channel.send({ embeds: [embed], files });
         statusMessages.set(server.id, created);
         console.log(`[${server.name}] Created status message.`);
         return;
@@ -298,12 +307,12 @@ async function upsertMessage(server, embed) {
     }
 
     try {
-        const updated = await existing.edit({ embeds: [embed] });
+        const updated = await existing.edit({ embeds: [embed], files, attachments: [] });
         statusMessages.set(server.id, updated);
     } catch (error) {
         if (!isUnknownMessage(error)) throw error;
         statusMessages.delete(server.id);
-        const recreated = await channel.send({ embeds: [embed] });
+        const recreated = await channel.send({ embeds: [embed], files });
         statusMessages.set(server.id, recreated);
         console.log(`[${server.name}] Recreated its deleted status message.`);
     }
@@ -324,7 +333,8 @@ async function updateOneServer(server) {
     }
     lastOnlineStates.set(server.id, status.online);
 
-    await upsertMessage(server, makeEmbed(server, status, checkedAt));
+    const built = makeEmbed(server, status, checkedAt);
+    await upsertMessage(server, built.embed, built.files);
 }
 
 async function removeDisabledStatusMessage(server) {
