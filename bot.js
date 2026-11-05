@@ -182,14 +182,14 @@ async function checkServer(server) {
 }
 
 function formatCheckTime(date) {
-    return new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true }).format(date).replace(/\\b(am|pm)\\b/i, (m) => m.toUpperCase()) + ' IST';
+    return new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true }).format(date).replace(/\b(am|pm)\b/i, (m) => m.toUpperCase()) + ' IST';
 }
 
 function parseCheckTime(value) {
     if (!value) return null;
     const iso = new Date(value);
-    if (/^\\d{4}-\\d{2}-\\d{2}T/.test(value) && Number.isFinite(iso.getTime())) return iso;
-    const m = String(value).match(/^(\\d{2}) ([A-Za-z]{3}) (\\d{4}), (\\d{2}):(\\d{2}) (AM|PM) IST$/i);
+    if (/^\d{4}-\d{2}-\d{2}T/.test(value) && Number.isFinite(iso.getTime())) return iso;
+    const m = String(value).match(/^(\d{2}) ([A-Za-z]{3}) (\d{4}), (\d{2}):(\d{2}) (AM|PM) IST$/i);
     if (!m) return null;
     const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
     const month = months.findIndex((v) => v.toLowerCase() === m[2].toLowerCase());
@@ -202,7 +202,7 @@ function getServerIcon(server, status) {
     if (server.iconUrl) return { url: server.iconUrl, file: null };
     const favicon = status?.result?.favicon;
     if (typeof favicon !== 'string') return { url: null, file: null };
-    const match = favicon.match(/^data:image\\/png;base64,([A-Za-z0-9+/=]+)$/i);
+    const match = favicon.match(/^data:image\/png;base64,([A-Za-z0-9+/=]+)$/i);
     if (!match) return { url: null, file: null };
     return { url: 'attachment://server-icon.png', file: { attachment: Buffer.from(match[1], 'base64'), name: 'server-icon.png' } };
 }
@@ -221,7 +221,7 @@ function makeEmbed(server, status, checkedAt) {
         .setColor(online ? 0x35b56a : 0xe05252)
         .setAuthor({ name: (server.type === 'java' ? 'JAVA EDITION' : 'BEDROCK EDITION') + '  •  SERVER STATUS', ...(iconUrl ? { iconURL: iconUrl } : {}) })
         .setTitle(truncate(server.name, 256))
-        .setDescription((online ? '🟢 **ONLINE**' : '🔴 **OFFLINE**') + '\\n' + '`' + server.host + ':' + server.port + '`')
+        .setDescription((online ? '🟢 **ONLINE**' : '🔴 **OFFLINE**') + '\n' + '`' + server.host + ':' + server.port + '`')
         .addFields(
             { name: '👥  PLAYERS', value: online && count !== null && max !== null ? '**' + count + '** / ' + max : '—', inline: true },
             { name: '🧩  VERSION', value: truncate(version, 1024), inline: true }
