@@ -1,0 +1,412 @@
+const fs = require('node:fs');
+const path = require('node:path');
+const { spawn, spawnSync } = require('node:child_process');
+
+const REQUIRED_PACKAGES = ['discord.js', 'minecraft-server-util', 'dotenv'];
+
+function ensureDependencies() {
+    const missing = REQUIRED_PACKAGES.filter((name) => {
+        try {
+            require.resolve(name, { paths: [__dirname] });
+            return false;
+        } catch {
+            return true;
+        }
+    });
+
+    if (missing.length === 0) return;
+
+    console.log(`Installing required dependencies: ${missing.join(', ')}`);
+    const install = spawnSync('npm', [
+        'install', '--no-save', '--no-package-lock', '--no-audit', '--no-fund',
+        ...REQUIRED_PACKAGES
+    ], { cwd: __dirname, stdio: 'inherit' });
+
+    if (install.error || install.status !== 0) {
+        console.error('Dependency installation failed.', install.error || '');
+        process.exit(1);
+    }
+
+    console.log('Dependencies installed; restarting the bot.');
+    const child = spawn(process.execPath, [__filename, ...process.argv.slice(2)], {
+        cwd: __dirname,
+        stdio: 'inherit',
+        env: process.env
+    });
+    child.on('error', (error) => {
+        console.error('Could not restart the bot:', error);
+        process.exit(1);
+    });
+    process.exit(0);
+}
+
+ensureDependencies();
+
+const dotenv = require('dotenv');
+const { Client, EmbedBuilder, GatewayIntentBits } = require('discord.js');
+const { status: statusJava, statusBedrock } = require('minecraft-server-util');
+
+const ENV_PATH = path.join(__dirname, '.env');
+if (!fs.existsSync(ENV_PATH)) {
+    throw new Error(`Missing .env file: ${ENV_PATH}`);
+}
+dotenv.config({ path: ENV_PATH });
+
+function requiredEnv(name) {
+    const value = process.env[name]?.trim();
+    if (!value) throw new Error(`Set ${name} in .env.`);
+    return value;
+}
+
+function positiveNumberEnv(name, fallback) {
+    const parsed = Number(process.env[name]);
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
+}
+
+function booleanEnv(name, fallback) {
+    const value = process.env[name];
+    if (value === undefined || value.trim() === '') return fallback;
+    const normalized = value.trim().toLowerCase();
+    if (['true', '1', 'yes'].includes(normalized)) return true;
+    if (['false', '0', 'no'].includes(normalized)) return false;
+    throw new Error(`${name} must be true or false.`);
+}
+
+function buildServers() {
+    const definitions = [
+        { id: 'java-1', prefix: 'JAVA_1', enabledEnv: 'SERVER_1_ENABLED', fallbackName: 'Java Server 1', fallbackType: 'java' },
+        { id: 'java-2', prefix: 'JAVA_2', enabledEnv: 'SERVER_2_ENABLED', fallbackName: 'Java Server 2', fallbackType: 'java' },
+        { id: 'bedrock-1', prefix: 'BEDROCK_1', enabledEnv: 'SERVER_3_ENABLED', fallbackName: 'Bedrock Server', fallbackType: 'bedrock' }
+    ];
+
+    const servers = definitions.map(({ id, prefix, enabledEnv, fallbackName, fallbackType }) => {
+        const type = (process.env[`${prefix}_TYPE`] || fallbackType).trim().toLowerCase();
+        if (type !== 'java' && type !== 'bedrock') {
+            throw new Error(`${prefix}_TYPE must be java or bedrock.`);
+        }
+
+        const host = requiredEnv(`${prefix}_HOST`);
+        const port = Number(process.env[`${prefix}_PORT`] || (type === 'java' ? 25565 : 19132));
+        if (!Number.isInteger(port) || port < 1 || port > 65535) {
+            throw new Error(`${prefix}_PORT must be an integer from 1 to 65535.`);
+        }
+
+        return {
+            id,
+            enabled: booleanEnv(enabledEnv, true),
+            name: process.env[`${prefix}_NAME`]?.trim() || fallbackName,
+            host,
+            port,
+            type,
+            showPlayers: booleanEnv(`${prefix}_SHOW_PLAYERS`, true),
+            showMotd: booleanEnv(`${prefix}_SHOW_MOTD`, true)
+        };
+    });
+
+    const javaCount = servers.filter((server) => server.type === 'java').length;
+    const bedrockCount = servers.filter((server) => server.type === 'bedrock').length;
+    if (javaCount !== 2 || bedrockCount !== 1) {
+        throw new Error('Configure exactly two Java servers and one Bedrock server.');
+    }
+    return servers;
+}
+
+const TOKEN = requiredEnv('DISCORD_TOKEN');
+const CHANNEL_ID = requiredEnv('STATUS_CHANNEL_ID');
+const UPDATE_INTERVAL_MS = Math.max(1, positiveNumberEnv('UPDATE_INTERVAL_MINUTES', 5)) * 60_000;
+const CHECK_TIMEOUT_MS = positiveNumberEnv('CHECK_TIMEOUT_MS', 5_000);
+const SERVERS = buildServers();
+const FOOTERS = new Map(SERVERS.map((server) => [server.id, `kodari-minecraft-status:${server.id}`]));
+
+const client = new Client({
+    intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages]
+});
+
+const statusMessages = new Map();
+const lastSuccessfulChecks = new Map();
+const lastOnlineStates = new Map();
+let channel;
+let messagesDiscovered = false;
+let cycleRunning = false;
+let updateTimer;
+
+function truncate(value, maxLength) {
+    const text = String(value ?? '');
+    return text.length > maxLength ? `${text.slice(0, maxLength - 1)}…` : text;
+}
+
+function readableMotd(value) {
+    if (value == null) return '';
+    if (typeof value === 'string') return value.trim();
+    if (typeof value.clean === 'string' && value.clean.trim()) return value.clean.trim();
+    if (typeof value.raw === 'string') return value.raw.trim();
+    return '';
+}
+
+function readPlayerNames(result) {
+    const sample = result?.players?.sample;
+    if (!Array.isArray(sample)) return [];
+    return sample
+        .map((player) => typeof player === 'string' ? player : player?.name)
+        .filter((name) => typeof name === 'string' && name.trim())
+        .map((name) => name.trim());
+}
+
+function numericValue(value) {
+    const number = Number(value);
+    return Number.isFinite(number) ? number : null;
+}
+
+async function checkServer(server) {
+    if (!server.enabled) return null;
+
+    const startedAt = Date.now();
+    try {
+        const options = { timeout: CHECK_TIMEOUT_MS };
+        const result = server.type === 'java'
+            ? await statusJava(server.host, server.port, { ...options, enableSRV: false })
+            : await statusBedrock(server.host, server.port, options);
+
+        if (!result || !result.players) throw new Error('Invalid status response.');
+        return {
+            online: true,
+            result,
+            latency: numericValue(result.roundTripLatency) ?? (Date.now() - startedAt)
+        };
+    } catch (error) {
+        console.warn(`[${server.name}] Status check failed: ${error.message}`);
+        return { online: false, error };
+    }
+}
+
+function makeEmbed(server, status, checkedAt) {
+    const isOnline = status.online;
+    const result = status.result;
+    const successfulCheck = isOnline ? checkedAt : lastSuccessfulChecks.get(server.id);
+    const onlineCount = isOnline ? numericValue(result.players.online) : null;
+    const maxCount = isOnline ? numericValue(result.players.max) : null;
+    const version = isOnline
+        ? (typeof result.version === 'string' ? result.version : result.version?.name) || 'Unknown'
+        : 'Unavailable';
+    const names = isOnline ? readPlayerNames(result) : [];
+    const playerNames = !server.showPlayers
+        ? 'Hidden by configuration'
+        : !isOnline
+            ? 'Unavailable while offline'
+            : names.length > 0
+                ? truncate(names.join(', '), 1024)
+                : 'Not provided by the server status response';
+    const players = isOnline && onlineCount !== null && maxCount !== null
+        ? `${onlineCount} / ${maxCount}`
+        : isOnline ? 'Unavailable' : 'Unavailable while offline';
+
+    const embed = new EmbedBuilder()
+        .setColor(isOnline ? 0x2ecc71 : 0xe74c3c)
+        .setTitle(truncate(`${isOnline ? '🟢' : '🔴'} ${server.name}`, 256))
+        .setDescription(truncate(`**Edition:** ${server.type === 'java' ? 'Java' : 'Bedrock'}  •  **Address:** \`${server.host}:${server.port}\``, 4096))
+        .addFields(
+            { name: 'Status', value: isOnline ? '🟢 Online' : '🔴 Offline', inline: true },
+            { name: 'Players', value: players, inline: true },
+            { name: 'Version', value: truncate(version, 1024), inline: true },
+            { name: 'Latency', value: isOnline ? `${Math.round(status.latency)} ms` : 'Unavailable', inline: true },
+            { name: 'Online player names', value: playerNames, inline: false }
+        );
+
+    if (server.showMotd) {
+        const motd = isOnline ? readableMotd(result.motd) : '';
+        embed.addFields({
+            name: 'MOTD',
+            value: truncate(motd || (isOnline ? 'Not provided by the server' : 'Unavailable while offline'), 1024),
+            inline: false
+        });
+    }
+
+    embed.addFields({
+        name: 'Last successful check (UTC)',
+        value: successfulCheck ? successfulCheck.toISOString() : 'No successful check yet',
+        inline: false
+    });
+    embed.setFooter({ text: FOOTERS.get(server.id) });
+    return embed;
+}
+
+function footerId(message) {
+    for (const server of SERVERS) {
+        if (message.embeds?.some((embed) => embed.footer?.text === FOOTERS.get(server.id))) {
+            return server.id;
+        }
+    }
+    return null;
+}
+
+function embedField(message, name) {
+    const embed = message.embeds?.find((item) => footerId({ embeds: [item] }));
+    return embed?.fields?.find((field) => field.name === name)?.value;
+}
+
+async function discoverStatusMessages() {
+    const found = new Map(SERVERS.map((server) => [server.id, []]));
+    let before;
+
+    while (true) {
+        const page = await channel.messages.fetch({ limit: 100, ...(before ? { before } : {}) });
+        if (page.size === 0) break;
+
+        for (const message of page.values()) {
+            const id = footerId(message);
+            if (id) found.get(id).push(message);
+        }
+
+        const oldest = [...page.values()].reduce((a, b) => a.createdTimestamp < b.createdTimestamp ? a : b);
+        if (oldest.id === before || page.size < 100) break;
+        before = oldest.id;
+    }
+
+    for (const server of SERVERS) {
+        const matches = found.get(server.id).sort((a, b) => b.createdTimestamp - a.createdTimestamp);
+        if (matches.length === 0) continue;
+
+        const [current, ...duplicates] = matches;
+        statusMessages.set(server.id, current);
+        const lastSuccessText = embedField(current, 'Last successful check (UTC)');
+        const lastSuccessDate = lastSuccessText && lastSuccessText !== 'No successful check yet'
+            ? new Date(lastSuccessText)
+            : null;
+        if (lastSuccessDate && Number.isFinite(lastSuccessDate.getTime())) {
+            lastSuccessfulChecks.set(server.id, lastSuccessDate);
+        }
+        const savedStatus = embedField(current, 'Status');
+        if (savedStatus) lastOnlineStates.set(server.id, savedStatus.includes('Online'));
+
+        await Promise.allSettled(duplicates.map((duplicate) => duplicate.delete()));
+        if (duplicates.length > 0) {
+            console.warn(`[${server.name}] Removed ${duplicates.length} duplicate status message(s).`);
+        }
+    }
+
+    messagesDiscovered = true;
+    console.log('Recovered existing status messages from the configured channel.');
+}
+
+function isUnknownMessage(error) {
+    return Number(error?.code ?? error?.rawError?.code) === 10008;
+}
+
+async function upsertMessage(server, embed) {
+    if (!server.enabled) return;
+
+    const existing = statusMessages.get(server.id);
+    if (!existing) {
+        const created = await channel.send({ embeds: [embed] });
+        statusMessages.set(server.id, created);
+        console.log(`[${server.name}] Created status message.`);
+        return;
+    }
+
+    const currentEmbed = existing.embeds?.[0];
+    if (existing.embeds?.length === 1 && currentEmbed &&
+        JSON.stringify(currentEmbed.toJSON()) === JSON.stringify(embed.toJSON())) {
+        return;
+    }
+
+    try {
+        const updated = await existing.edit({ embeds: [embed] });
+        statusMessages.set(server.id, updated);
+    } catch (error) {
+        if (!isUnknownMessage(error)) throw error;
+        statusMessages.delete(server.id);
+        const recreated = await channel.send({ embeds: [embed] });
+        statusMessages.set(server.id, recreated);
+        console.log(`[${server.name}] Recreated its deleted status message.`);
+    }
+}
+
+async function updateOneServer(server) {
+    if (!server.enabled) return;
+
+    const status = await checkServer(server);
+    if (!status) return;
+    const checkedAt = new Date();
+
+    if (status.online) lastSuccessfulChecks.set(server.id, checkedAt);
+
+    const previousState = lastOnlineStates.get(server.id);
+    if (previousState !== undefined && previousState !== status.online) {
+        console.log(`[${server.name}] ${status.online ? 'Recovered and is online.' : 'Went offline.'}`);
+    }
+    lastOnlineStates.set(server.id, status.online);
+
+    await upsertMessage(server, makeEmbed(server, status, checkedAt));
+}
+
+async function removeDisabledStatusMessage(server) {
+    const existing = statusMessages.get(server.id);
+    if (!existing) return;
+
+    try {
+        await existing.delete();
+        console.log(`[${server.name}] Deleted status message because monitoring is disabled.`);
+    } catch (error) {
+        if (!isUnknownMessage(error)) throw error;
+    }
+    statusMessages.delete(server.id);
+}
+
+async function runStatusCycle() {
+    if (cycleRunning) return;
+    cycleRunning = true;
+
+    try {
+        if (!channel) {
+            channel = await client.channels.fetch(CHANNEL_ID);
+            if (!channel?.isTextBased() || !channel.messages) {
+                throw new Error('STATUS_CHANNEL_ID must point to a text channel the bot can access.');
+            }
+        }
+
+        if (!messagesDiscovered) await discoverStatusMessages();
+        await Promise.allSettled(SERVERS.map((server) => server.enabled
+            ? updateOneServer(server)
+            : removeDisabledStatusMessage(server)));
+    } catch (error) {
+        console.error('Status update cycle failed:', error);
+    } finally {
+        cycleRunning = false;
+    }
+}
+
+client.once('clientReady', () => {
+    console.log(`Connected as ${client.user.tag}.`);
+    console.log('KODARI_READY');
+    void runStatusCycle();
+    updateTimer = setInterval(() => void runStatusCycle(), UPDATE_INTERVAL_MS);
+});
+
+client.on('messageDelete', (message) => {
+    for (const [id, tracked] of statusMessages) {
+        if (tracked.id === message.id) {
+            statusMessages.delete(id);
+            console.log(`[${id}] Status message was deleted; it will be recreated on the next check.`);
+            break;
+        }
+    }
+});
+
+client.on('error', (error) => console.error('Discord client error:', error));
+client.on('shardError', (error) => console.error('Discord gateway shard error:', error));
+process.on('unhandledRejection', (error) => console.error('Unhandled promise rejection:', error));
+
+function shutdown(signal) {
+    console.log(`Received ${signal}; shutting down.`);
+    if (updateTimer) clearInterval(updateTimer);
+    client.destroy();
+    process.exit(0);
+}
+
+process.once('SIGINT', () => shutdown('SIGINT'));
+process.once('SIGTERM', () => shutdown('SIGTERM'));
+
+client.login(TOKEN).catch((error) => {
+    console.error('Discord login failed:', error);
+    process.exitCode = 1;
+});
