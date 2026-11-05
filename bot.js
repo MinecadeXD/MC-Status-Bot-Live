@@ -116,7 +116,8 @@ const CHANNEL_ID = requiredEnv('STATUS_CHANNEL_ID');
 const UPDATE_INTERVAL_MS = Math.max(1, positiveNumberEnv('UPDATE_INTERVAL_MINUTES', 5)) * 60_000;
 const CHECK_TIMEOUT_MS = positiveNumberEnv('CHECK_TIMEOUT_MS', 5_000);
 const SERVERS = buildServers();
-const FOOTERS = new Map(SERVERS.map((server) => [server.id, `kodari-minecraft-status:${server.id}`]));
+const FOOTERS = new Map(SERVERS.map((server) => [server.id, `mcstatusbot:${server.id}`]));
+const LEGACY_FOOTERS = new Map(SERVERS.map((server) => [server.id, `kodari-minecraft-status:${server.id}`]));
 
 const client = new Client({
     intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages]
@@ -232,7 +233,7 @@ function makeEmbed(server, status, checkedAt) {
 
 function footerId(message) {
     for (const server of SERVERS) {
-        if (message.embeds?.some((embed) => embed.footer?.text === FOOTERS.get(server.id))) {
+        if (message.embeds?.some((embed) => (embed.footer?.text === FOOTERS.get(server.id) || embed.footer?.text === LEGACY_FOOTERS.get(server.id)))) {
             return server.id;
         }
     }
