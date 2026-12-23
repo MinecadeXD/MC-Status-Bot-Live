@@ -1,0 +1,15 @@
+{
+  "name": "mc-status-bot-live",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A self-hosted Discord bot for monitoring Minecraft Java Edition servers.",
+  "main": "bot.js",
+  "scripts": {
+    "start": "node bot.js"
+  },
+  "dependencies": {
+    "discord.js": "^14.0.0",
+    "dotenv": "^16.0.0",
+    "minecraft-server-util": "^5.4.4"
+  }
+}
