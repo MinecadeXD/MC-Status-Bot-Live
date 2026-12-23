@@ -13,7 +13,7 @@
 
 - **Live server monitoring** — checks up to two configurable Minecraft Java Edition servers.
 - **Detailed Discord embeds** — displays server state, address, player count, version, MOTD, available player names, and last successful check time.
-- **Sleeping-state detection** — identifies a server returning `0/0` separately from an ordinary online or unreachable server.
+- **Sleeping-state detection** — the status display treats a response with a maximum-player count of `0` as sleeping. The `/wake` command uses a stricter check and sends a wake signal only when the response is exactly `0/0`.
 - **Optional voice-channel indicators** — displays server state and player count in separate Discord voice-channel names.
 - **Synchronized voice updates** — both configured voice channels are updated from the same completed status cycle, concurrently, with retries and verification.
 - **Message recovery** — finds existing status messages after a restart, avoids creating duplicates, and recreates a message if it was deleted.
@@ -172,9 +172,12 @@ The player list depends on the sample supplied by the Minecraft server. Some ser
 ```text
 MC-Status-Bot-Live/
 ├── .env.example   # Example environment configuration
+├── .gitignore     # Excludes local secrets, dependencies, logs, and editor files
+├── LICENSE        # MIT License
+├── README.md      # Setup, configuration, and usage documentation
 ├── bot.js         # Discord client, monitoring, embeds, voice updates, /wake
-├── wake.js        # Minecraft TCP handshake and wake connection
-└── package.json   # Dependencies and npm start script
+├── package.json   # Dependencies and npm start script
+└── wake.js        # Minecraft TCP handshake and wake connection
 ```
 
 ## 🛠️ Development
