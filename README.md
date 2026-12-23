@@ -196,7 +196,7 @@ The current project does not define a test, lint, or build script in `package.js
 
 ## 📄 License
 
-No license file is currently included in this repository. Until a license is added, the project should be treated as **all rights reserved**; do not assume others have permission to reuse, modify, or redistribute the code.
+This project is licensed under the [MIT License](LICENSE). You may use, modify, and distribute the software under the terms of that license.
 
 ---
 
